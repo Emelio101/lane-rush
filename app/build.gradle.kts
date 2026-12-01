@@ -9,12 +9,12 @@ plugins {
 
 android {
     namespace = "com.lanerush"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.lanerush"
         minSdk = 29
-        targetSdk = 36
+        this.targetSdk = 36
         versionCode = 5
         versionName = "0.1.5"
 
@@ -76,7 +76,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

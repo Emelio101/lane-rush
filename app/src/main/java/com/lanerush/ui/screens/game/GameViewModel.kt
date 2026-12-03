@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.lanerush.data.settings.SettingsRepository
 import com.lanerush.data.work.ScoreSubmitRequest
 import com.lanerush.domain.model.Difficulty
+import com.lanerush.domain.model.GameConstants
+import com.lanerush.domain.model.RaceResult
 import com.lanerush.domain.model.Score
 import com.lanerush.domain.repository.AuthRepository
 import com.lanerush.engine.GameEngine
@@ -35,14 +37,29 @@ class GameViewModel(
     private val _soundEvents = MutableSharedFlow<SoundEvent>()
     val soundEvents = _soundEvents.asSharedFlow()
 
+    private var previousIntegrity: Int = GameConstants.INTEGRITY_FULL
+    private var handledGameOver: Boolean = false
+
     init {
         gameState.onEach { state ->
-            if (state.isGameOver) {
-                if (state.isVictory) {
-                    _soundEvents.emit(SoundEvent.VICTORY)
-                    settingsRepository.updateMaxUnlockedLevel(state.level + 1)
-                } else {
-                    _soundEvents.emit(SoundEvent.CRASH)
+            if (state.carIntegrity < previousIntegrity && !state.isGameOver) {
+                _soundEvents.emit(SoundEvent.CRASH)
+            }
+            previousIntegrity = state.carIntegrity
+
+            if (state.isGameOver && !handledGameOver) {
+                handledGameOver = true
+                when (state.raceResult) {
+                    RaceResult.P1_VICTORY -> {
+                        _soundEvents.emit(SoundEvent.VICTORY)
+                        settingsRepository.updateMaxUnlockedLevel(state.level + 1)
+                    }
+                    RaceResult.PODIUM -> {
+                        _soundEvents.emit(SoundEvent.VICTORY)
+                    }
+                    else -> {
+                        _soundEvents.emit(SoundEvent.CRASH)
+                    }
                 }
                 submitFinalScore(
                     distance = state.distanceTravelled.toInt(),
@@ -64,6 +81,8 @@ class GameViewModel(
     }
 
     fun startGame() {
+        previousIntegrity = GameConstants.INTEGRITY_FULL
+        handledGameOver = false
         viewModelScope.launch {
             val currentSettings = settingsRepository.userSettingsFlow.first()
             engine.startGame(

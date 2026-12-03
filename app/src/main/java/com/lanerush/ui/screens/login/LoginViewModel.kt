@@ -5,11 +5,14 @@ import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.lanerush.BuildConfig
+import com.lanerush.R
 import com.lanerush.domain.repository.AuthRepository
 import com.lanerush.domain.repository.LeaderboardRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,9 +41,11 @@ class LoginViewModel(
             _isLoading.value = true
             _errorMessage.value = null
             try {
-                val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+                val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.ifBlank {
+                    runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("")
+                }
                 if (serverClientId.isBlank()) {
-                    throw Exception("Web Client ID is missing from local.properties")
+                    throw Exception("Web Client ID is missing from local.properties and google-services.json")
                 }
 
                 val credentialManager = CredentialManager.create(context)
@@ -54,11 +59,24 @@ class LoginViewModel(
                     .addCredentialOption(googleIdOption)
                     .build()
 
-                val result = credentialManager.getCredential(context, request)
+                val result = try {
+                    Log.d("LoginViewModel", "Trying GetGoogleIdOption")
+                    credentialManager.getCredential(context, request)
+                } catch (nce: NoCredentialException) {
+                    Log.d("LoginViewModel", "GetGoogleIdOption had no credential, falling back to GetSignInWithGoogleOption", nce)
+                    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId).build()
+                    val fallbackRequest = GetCredentialRequest.Builder()
+                        .addCredentialOption(signInOption)
+                        .build()
+                    credentialManager.getCredential(context, fallbackRequest)
+                }
+                Log.d("LoginViewModel", "Credential received: ${result.credential.type}")
                 val idToken = GoogleIdTokenCredential.createFrom(result.credential.data).idToken
+                Log.d("LoginViewModel", "ID token extracted, signing into Firebase")
 
                 authRepository.signInWithGoogle(idToken)
                     .onSuccess { user ->
+                        Log.d("LoginViewModel", "Firebase Auth success: ${user.uid}")
                         _navigateToHome.emit(Unit) // Firebase confirmed — navigate immediately
                         leaderboardRepository.createOrUpdateUser(user) // background write
                     }
@@ -67,8 +85,12 @@ class LoginViewModel(
                         _errorMessage.value = "Auth failed: ${e.localizedMessage}"
                     }
 
-            } catch (_: GetCredentialCancellationException) {
-                // User dismissed the sheet — not an error, do nothing
+            } catch (e: GetCredentialCancellationException) {
+                Log.w("LoginViewModel", "Google Sign-In cancelled: ${e.message}", e)
+            } catch (e: NoCredentialException) {
+                Log.e("LoginViewModel", "Google Sign-In NoCredentialException: ${e.message}", e)
+                _errorMessage.value =
+                    "No Google account available. Sign in to a Google account on this device and ensure this machine's debug SHA-1 is added in Firebase Console."
             } catch (e: Exception) {
                 Log.e("LoginViewModel", "Google Sign-In Exception: ${e.message}", e)
                 val devMsg = when {

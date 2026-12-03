@@ -8,16 +8,16 @@ enum class Difficulty {
 
     // Speed the car gains per tick (60fps) when throttle is held
     val accelerationRate: Float get() = when (this) {
-        EASY   -> 0.0008f   // gentle ramp
-        MEDIUM -> 0.0014f   // standard
-        HARD   -> 0.0022f   // punchy
+        EASY   -> 0.00075f  // gentle ramp
+        MEDIUM -> 0.00115f  // standard
+        HARD   -> 0.00155f  // punchy
     }
 
     // Speed lost per tick when throttle is released (coasting / braking)
     val brakeRate: Float get() = when (this) {
-        EASY   -> 0.0004f   // very forgiving coast
-        MEDIUM -> 0.0010f   // satisfying brake
-        HARD   -> 0.0018f   // aggressive — must hold throttle to maintain speed
+        EASY   -> 0.00045f  // forgiving coast
+        MEDIUM -> 0.00095f  // satisfying brake
+        HARD   -> 0.00150f  // aggressive — must hold throttle to maintain speed
     }
 
     // Floor: car never stops completely even when braking
@@ -27,25 +27,25 @@ enum class Difficulty {
         HARD   -> 0.02f
     }
 
-    // Ceiling
+    // Ceiling (300 km/h, 331 km/h, 372 km/h base; +15% with DRS)
     val maxSpeed: Float get() = when (this) {
-        EASY   -> 1.4f
-        MEDIUM -> 2.0f
-        HARD   -> 2.8f
+        EASY   -> 1.25f
+        MEDIUM -> 1.38f
+        HARD   -> 1.55f
     }
 
     // Obstacle spawn probability per tick
     val obstacleDensity: Float get() = when (this) {
-        EASY   -> 0.010f
-        MEDIUM -> 0.018f
-        HARD   -> 0.030f
+        EASY   -> 0.009f
+        MEDIUM -> 0.015f
+        HARD   -> 0.024f
     }
 
     // Rival speed multiplier
     val rivalSpeedMultiplier: Float get() = when (this) {
         EASY   -> 0.70f
-        MEDIUM -> 1.00f
-        HARD   -> 1.45f
+        MEDIUM -> 0.95f
+        HARD   -> 1.25f
     }
 }
 
@@ -75,9 +75,46 @@ object Levels {
 
 // ── Constants ─────────────────────────────────────────────────────────────
 object GameConstants {
-    const val LANES         = 3
-    const val TICK_RATE_MS  = 16L
-    const val INITIAL_SPEED = 0.0f   // always starts at rest
+    const val LANES               = 3
+    const val TICK_RATE_MS        = 16L
+    const val INITIAL_SPEED       = 0.0f   // always starts at rest
+    const val KMH_SCALE           = 240f
+    const val MPH_SCALE           = 149f
+    const val HIGH_SPEED_DNF_KMH  = 250f
+    const val INTEGRITY_FULL      = 100
+    const val INTEGRITY_LIGHT     = 65
+    const val INTEGRITY_HEAVY     = 30
+    const val INTEGRITY_DNF       = 0
+}
+
+// ── Race Outcome & Damage Helpers ─────────────────────────────────────────
+enum class RaceResult {
+    NONE,
+    P1_VICTORY,
+    PODIUM,
+    FINISHED_OUTSIDE_PODIUM,
+    DNF_HIGH_SPEED,
+    DNF_CHASSIS
+}
+
+/**
+ * Steps car integrity down on low-speed (< 250 km/h) impact:
+ * 100% -> 65% -> 30% -> 0% (DNF).
+ */
+fun nextDamageIntegrity(currentIntegrity: Int): Int = when {
+    currentIntegrity > GameConstants.INTEGRITY_LIGHT -> GameConstants.INTEGRITY_LIGHT
+    currentIntegrity > GameConstants.INTEGRITY_HEAVY -> GameConstants.INTEGRITY_HEAVY
+    else                                             -> GameConstants.INTEGRITY_DNF
+}
+
+/**
+ * Maximum speed multiplier allowed for the current car integrity tier.
+ */
+fun damageSpeedMultiplier(integrity: Int): Float = when {
+    integrity >= GameConstants.INTEGRITY_FULL  -> 1.00f
+    integrity >= GameConstants.INTEGRITY_LIGHT -> 0.82f
+    integrity >= GameConstants.INTEGRITY_HEAVY -> 0.62f
+    else                                       -> 0.00f
 }
 
 // ── State ─────────────────────────────────────────────────────────────────
@@ -96,6 +133,10 @@ data class GameState(
     val isPaused: Boolean           = false,
     val isVictory: Boolean          = false,
     val isDrafting: Boolean         = false,
+    val isDrsActive: Boolean        = false,
+    val carIntegrity: Int           = GameConstants.INTEGRITY_FULL,
+    val raceResult: RaceResult      = RaceResult.NONE,
+    val lastImpactTick: Long        = -100L,
     val gapAhead: String?           = null, // e.g. "+0.450"
     val gapBehind: String?          = null, // e.g. "-1.200"
     val startLights: Int            = -1,   // 0 to 5 (red lights), -1 (race on/hidden)

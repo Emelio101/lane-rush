@@ -5,6 +5,7 @@ import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.RaceResult
 import com.lanerush.domain.model.damageSpeedMultiplier
 import com.lanerush.domain.model.nextDamageIntegrity
+import com.lanerush.domain.model.previousDamageIntegrity
 import com.lanerush.engine.GameEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -63,11 +64,30 @@ class GamePhysicsTest {
     }
 
     @Test
-    fun drsBoost_appliesOnlyWhenDrsIsActive() {
-        val baseMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = false)
-        val drsMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = true)
+    fun allDifficulties_share500KmhBaseMaxSpeed() {
+        val easyMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.EASY, 100, isDrsActive = false)
+        val medMax  = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = false)
+        val hardMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.HARD, 100, isDrsActive = false)
 
-        assertEquals(baseMax * 1.15f, drsMax, 0.0001f)
+        assertEquals(500f / GameConstants.KMH_SCALE, easyMax, 0.0001f)
+        assertEquals(easyMax, medMax, 0.0001f)
+        assertEquals(medMax, hardMax, 0.0001f)
+    }
+
+    @Test
+    fun repairKit_restoresOneDamageTier() {
+        assertEquals(65, previousDamageIntegrity(30))
+        assertEquals(100, previousDamageIntegrity(65))
+        assertEquals(100, previousDamageIntegrity(100))
+    }
+
+    @Test
+    fun drsBoost_adds50KmhFromBaseSpeedWhenDrsIsActive() {
+        val baseMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = false)
+        val drsMax  = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = true)
+
+        assertEquals(500f / GameConstants.KMH_SCALE, baseMax, 0.0001f)
+        assertEquals(550f / GameConstants.KMH_SCALE, drsMax, 0.0001f)
     }
 
     @Test

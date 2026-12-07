@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,15 +36,9 @@ import coil.request.ImageRequest
 import com.lanerush.domain.model.LeaderboardCategory
 import com.lanerush.domain.model.Score
 import com.lanerush.ui.theme.LaneRushTheme
-
-// ═══════════════════════════════════════════════════════════════════════════
-//  PALETTE  (matches game dark theme)
-// ═══════════════════════════════════════════════════════════════════════════
-private object LBC {
-    val gold        = Color(0xFFFFD600)
-    val silver      = Color(0xFFB8C4D0)
-    val bronze      = Color(0xFFCD7F32)
-}
+import com.lanerush.ui.theme.RacingBronze
+import com.lanerush.ui.theme.RacingGold
+import com.lanerush.ui.theme.RacingSilver
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ENTRY
@@ -102,6 +98,7 @@ fun LeaderboardContent(
                             Text(
                                 "HALL OF FAME",
                                 fontWeight    = FontWeight.Black,
+                                fontStyle     = FontStyle.Italic,
                                 fontSize      = 18.sp,
                                 letterSpacing = 3.sp,
                                 color         = colorScheme.onBackground
@@ -223,10 +220,23 @@ fun LeaderboardContent(
                     scores.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("🏁", fontSize = 48.sp)
-                                Spacer(Modifier.height(12.dp))
-                                Text("No records yet", color = colorScheme.onBackground, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text("Be the first to race!", color = colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(RacingGold.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = RacingGold,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Text("No records yet", color = colorScheme.onBackground, fontSize = 16.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                                Text("Hit the track to set the first lap!", color = colorScheme.onSurfaceVariant, fontSize = 13.sp)
                             }
                         }
                     }
@@ -295,7 +305,7 @@ private fun PodiumRow(scores: List<Score>, category: LeaderboardCategory) {
     // Order: 2nd, 1st, 3rd
     val order   = listOf(1, 0, 2)
     val heights = listOf(72.dp, 96.dp, 60.dp)
-    val medals  = listOf(LBC.silver, LBC.gold, LBC.bronze)
+    val medals  = listOf(RacingSilver, RacingGold, RacingBronze)
     val ranks   = listOf(2, 1, 3)
 
     Row(
@@ -371,10 +381,11 @@ private fun PodiumRow(scores: List<Score>, category: LeaderboardCategory) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "#$rank",
+                        "P$rank",
                         color      = medalCol,
-                        fontSize   = if (rank == 1) 28.sp else 22.sp,
-                        fontWeight = FontWeight.Black
+                        fontSize   = if (rank == 1) 26.sp else 20.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle  = FontStyle.Italic
                     )
                 }
             }

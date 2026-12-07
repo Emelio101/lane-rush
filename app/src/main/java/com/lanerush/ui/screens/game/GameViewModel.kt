@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanerush.data.settings.SettingsRepository
 import com.lanerush.data.work.ScoreSubmitRequest
+import com.lanerush.domain.model.CarColor
 import com.lanerush.domain.model.Difficulty
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.RaceResult
@@ -72,6 +73,9 @@ class GameViewModel(
 
     fun setLevel(level: Int)            { _selectedLevel.value = level }
     fun setDifficulty(diff: Difficulty) { _selectedDifficulty.value = diff }
+    fun updateCarColor(color: CarColor) {
+        viewModelScope.launch { settingsRepository.updateCarColor(color) }
+    }
 
     fun nextLevel() {
         if (_selectedLevel.value < com.lanerush.domain.model.Levels.all.size) {

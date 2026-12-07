@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lanerush.domain.model.AppTheme
+import com.lanerush.domain.model.CarColor
 import com.lanerush.domain.model.SpeedUnit
 import com.lanerush.domain.model.UserSettings
 import kotlinx.coroutines.flow.Flow
@@ -27,9 +28,12 @@ class SettingsRepository(private val context: Context) {
         val TARGET_FPS = intPreferencesKey("target_fps")
         val SHOW_FPS = booleanPreferencesKey("show_fps")
         val MAX_UNLOCKED_LEVEL = intPreferencesKey("max_unlocked_level")
+        val CAR_COLOR = stringPreferencesKey("car_color")
     }
 
     val userSettingsFlow: Flow<UserSettings> = context.dataStore.data.map { preferences ->
+        val carColorName = preferences[PreferencesKeys.CAR_COLOR] ?: CarColor.CYAN.name
+        val parsedCarColor = CarColor.entries.firstOrNull { it.name == carColorName } ?: CarColor.CYAN
         UserSettings(
             theme = AppTheme.valueOf(preferences[PreferencesKeys.THEME] ?: AppTheme.SYSTEM.name),
             speedUnit = SpeedUnit.valueOf(preferences[PreferencesKeys.SPEED_UNIT] ?: SpeedUnit.KMH.name),
@@ -39,7 +43,8 @@ class SettingsRepository(private val context: Context) {
             isSlipstreamEnabled = preferences[PreferencesKeys.SLIPSTREAM_ENABLED] ?: true,
             targetFps = preferences[PreferencesKeys.TARGET_FPS] ?: 60,
             showFps = preferences[PreferencesKeys.SHOW_FPS] ?: false,
-            maxUnlockedLevel = preferences[PreferencesKeys.MAX_UNLOCKED_LEVEL] ?: 1
+            maxUnlockedLevel = preferences[PreferencesKeys.MAX_UNLOCKED_LEVEL] ?: 1,
+            carColor = parsedCarColor
         )
     }
 
@@ -82,5 +87,9 @@ class SettingsRepository(private val context: Context) {
                 preferences[PreferencesKeys.MAX_UNLOCKED_LEVEL] = level
             }
         }
+    }
+
+    suspend fun updateCarColor(carColor: CarColor) {
+        context.dataStore.edit { it[PreferencesKeys.CAR_COLOR] = carColor.name }
     }
 }

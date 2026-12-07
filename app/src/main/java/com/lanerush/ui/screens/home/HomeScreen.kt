@@ -10,10 +10,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,22 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lanerush.domain.model.User
 import com.lanerush.ui.theme.LaneRushTheme
-
-// ═══════════════════════════════════════════════════════════════════════════
-//  PALETTE
-// ═══════════════════════════════════════════════════════════════════════════
-private object HC {
-    val bg0         = Color(0xFF060912)
-    val bg1         = Color(0xFF0A0E1A)
-    val bg2         = Color(0xFF0E1428)
-    val surfaceHigh = Color(0xFF1A2236)
-    val cyan        = Color(0xFF00D4FF)
-    val gold        = Color(0xFFFFD600)
-    // "online" green — intentionally NOT colorScheme.tertiary (which is pinkish-red)
-    val onlineGreen = Color(0xFF00E676)
-    val white       = Color.White
-    val dim         = Color.White.copy(alpha = 0.55f)
-}
+import com.lanerush.ui.theme.RacingCyan
+import com.lanerush.ui.theme.RacingGold
+import com.lanerush.ui.theme.RacingGreen
+import com.lanerush.ui.theme.RacingOrange
+import com.lanerush.ui.theme.RacingRed
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ENTRY
@@ -126,8 +123,7 @@ fun HomeContent(
                     shape    = RoundedCornerShape(50),
                     modifier = Modifier.drawBehind {
                         drawRoundRect(
-                            // Use cyan border instead of primary (which bleeds tertiary red)
-                            HC.cyan.copy(alpha = 0.25f),
+                            RacingCyan.copy(alpha = 0.30f),
                             cornerRadius = CornerRadius(50.dp.toPx()),
                             style        = Stroke(1.dp.toPx())
                         )
@@ -142,10 +138,10 @@ fun HomeContent(
                             Modifier
                                 .size(8.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(HC.onlineGreen.copy(alpha = dotPulse))
+                                .background(RacingGreen.copy(alpha = dotPulse))
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text("Ready to race, ", color = colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        Text("Driver ready, ", color = colorScheme.onSurfaceVariant, fontSize = 14.sp)
                         Text(
                             user?.displayName?.ifEmpty { "Driver" } ?: "Driver",
                             color      = colorScheme.onSurface,
@@ -175,9 +171,16 @@ fun HomeContent(
                     onClick = { showHowToPlay = true },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Icon(Icons.Default.Info, null, tint = HC.cyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Info, null, tint = RacingCyan, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("HOW TO PLAY", color = HC.cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
+                    Text(
+                        "HOW TO PLAY",
+                        color = RacingCyan,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 13.sp,
+                        letterSpacing = 1.5.sp
+                    )
                 }
 
                 Spacer(Modifier.height(48.dp))
@@ -194,7 +197,7 @@ fun HomeContent(
                     .background(colorScheme.surfaceVariant.copy(alpha = 0.9f))
                     .drawBehind {
                         drawRoundRect(
-                            HC.cyan.copy(alpha = 0.25f),
+                            RacingCyan.copy(alpha = 0.25f),
                             cornerRadius = CornerRadius(12.dp.toPx()),
                             style        = Stroke(1.dp.toPx())
                         )
@@ -223,7 +226,7 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .drawBehind {
                     drawRoundRect(
-                        HC.cyan.copy(alpha = 0.3f),
+                        RacingCyan.copy(alpha = 0.45f),
                         cornerRadius = CornerRadius(24.dp.toPx()),
                         style        = Stroke(1.5.dp.toPx())
                     )
@@ -231,38 +234,108 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
         ) {
             Column(
                 Modifier
-                    .padding(24.dp)
+                    .padding(22.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("🏎️", fontSize = 48.sp)
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(RacingCyan.copy(alpha = 0.14f))
+                        .drawBehind {
+                            drawRoundRect(
+                                RacingCyan.copy(alpha = 0.45f),
+                                cornerRadius = CornerRadius(16.dp.toPx()),
+                                style = Stroke(1.dp.toPx())
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Flag,
+                        contentDescription = null,
+                        tint = RacingCyan,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "HOW TO PLAY",
                     fontSize      = 22.sp,
                     fontWeight    = FontWeight.Black,
+                    fontStyle     = FontStyle.Italic,
                     color         = colorScheme.onSurface,
                     letterSpacing = 2.sp
                 )
-                
-                Spacer(Modifier.height(24.dp))
-                
-                InstructionItem("🔥", "THROTTLE", "Hold your finger anywhere on the screen to accelerate.")
-                InstructionItem("🛑", "BRAKE", "Release your finger to slow down and avoid obstacles.")
-                InstructionItem("↔️", "STEER", "Swipe Left or Right to quickly switch between lanes.")
-                InstructionItem("🚥", "START", "Watch the 5 red lights. The race begins only when they all go out!")
-                InstructionItem("📊", "TELEMETRY", "Monitor real-time gaps (▲ Deficit / ▼ Lead) and dynamic FPS in the HUD.")
-                InstructionItem("🏁", "GOAL", "Reach the finish distance. You MUST be in Rank 1 to win and unlock the next level!")
-                
-                Spacer(Modifier.height(24.dp))
-                
+                Text(
+                    "RACE BRIEFING & TELEMETRY",
+                    fontSize      = 10.sp,
+                    fontWeight    = FontWeight.Bold,
+                    color         = RacingCyan,
+                    letterSpacing = 2.sp
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                InstructionItem(
+                    icon   = Icons.Default.PlayArrow,
+                    accent = RacingGreen,
+                    title  = "THROTTLE",
+                    desc   = "Hold your finger anywhere on the screen to accelerate."
+                )
+                InstructionItem(
+                    icon   = Icons.Default.Pause,
+                    accent = RacingOrange,
+                    title  = "COAST & BRAKE",
+                    desc   = "Release your finger to slow down and set up clean overtakes."
+                )
+                InstructionItem(
+                    icon   = Icons.Default.SwapHoriz,
+                    accent = RacingCyan,
+                    title  = "STEER",
+                    desc   = "Swipe Left or Right — or tap any lane — to switch lanes."
+                )
+                InstructionItem(
+                    icon   = Icons.Default.Bolt,
+                    accent = RacingCyan,
+                    title  = "SLIPSTREAM & DRS",
+                    desc   = "Draft behind a rival while holding throttle to activate DRS (+50 km/h boost up to 550 km/h)."
+                )
+                InstructionItem(
+                    icon   = Icons.Default.Warning,
+                    accent = RacingRed,
+                    title  = "DAMAGE, REPAIRS & NEAR MISSES",
+                    desc   = "Low-speed hits drop integrity (100% → 65% → 30% → DNF); ≥ 250 km/h impacts cause instant DNF. Hit Boost Pads or close Near Misses for extra speed, and grab green Repair Kits to restore integrity."
+                )
+                InstructionItem(
+                    icon   = Icons.AutoMirrored.Filled.TrendingUp,
+                    accent = RacingGold,
+                    title  = "START LIGHTS & TELEMETRY",
+                    desc   = "Hold throttle on the 5 red lights and launch when they go out. Track ▲/▼ interval gaps and the live position ladder."
+                )
+                InstructionItem(
+                    icon   = Icons.Default.EmojiEvents,
+                    accent = RacingGold,
+                    title  = "PODIUM & UNLOCKS",
+                    desc   = "Finish P1–P3 for a podium. You must finish P1 to win and unlock the next level!"
+                )
+
+                Spacer(Modifier.height(20.dp))
+
                 Button(
                     onClick  = onDismiss,
-                    colors   = ButtonDefaults.buttonColors(containerColor = HC.cyan),
-                    shape    = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                    colors   = ButtonDefaults.buttonColors(containerColor = RacingCyan),
+                    shape    = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Text("GOT IT!", color = Color.Black, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(
+                        "GOT IT!",
+                        color = Color.Black,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        letterSpacing = 1.5.sp
+                    )
                 }
             }
         }
@@ -270,27 +343,39 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun InstructionItem(emoji: String, title: String, desc: String) {
+private fun InstructionItem(
+    icon: ImageVector,
+    accent: Color,
+    title: String,
+    desc: String
+) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(
             Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(colorScheme.surfaceVariant),
+                .background(accent.copy(alpha = 0.14f))
+                .drawBehind {
+                    drawRoundRect(
+                        accent.copy(alpha = 0.35f),
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                        style = Stroke(1.dp.toPx())
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
-            Text(emoji, fontSize = 20.sp)
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
         Column {
-            Text(title, color = HC.cyan, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text(desc, color = colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text(desc, color = colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -357,6 +442,7 @@ private fun HomeLogoBlock(glowPulse: Float) {
             "LANE",
             fontSize      = 58.sp,
             fontWeight    = FontWeight.Black,
+            fontStyle     = FontStyle.Italic,
             color         = colorScheme.onBackground,
             letterSpacing = 14.sp
         )
@@ -366,6 +452,7 @@ private fun HomeLogoBlock(glowPulse: Float) {
                 "RUSH",
                 fontSize      = 76.sp,
                 fontWeight    = FontWeight.Black,
+                fontStyle     = FontStyle.Italic,
                 color         = colorScheme.secondary,
                 letterSpacing = 8.sp
             )
@@ -417,7 +504,14 @@ private fun HomePrimaryButton(icon: ImageVector, onClick: () -> Unit) {
     ) {
         Icon(icon, null, tint = colorScheme.onTertiary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
-        Text("START RACE", color = colorScheme.onTertiary, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 2.sp)
+        Text(
+            "START RACE",
+            color = colorScheme.onTertiary,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            fontSize = 15.sp,
+            letterSpacing = 2.sp
+        )
     }
 }
 
@@ -428,15 +522,21 @@ private fun HomeSecondaryButton(icon: ImageVector, onClick: () -> Unit) {
         onClick  = onClick,
         modifier = Modifier.fillMaxWidth().height(56.dp),
         shape    = RoundedCornerShape(16.dp),
-        border   = BorderStroke(1.dp, HC.cyan.copy(alpha = 0.4f)),
+        border   = BorderStroke(1.dp, RacingCyan.copy(alpha = 0.45f)),
         colors   = ButtonDefaults.outlinedButtonColors(
             containerColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
             contentColor   = colorScheme.onSurface
         )
     ) {
-        Icon(icon, null, tint = HC.cyan, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = RacingCyan, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
-        Text("LEADERBOARD", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, letterSpacing = 1.5.sp)
+        Text(
+            "LEADERBOARD",
+            fontWeight = FontWeight.Bold,
+            fontStyle = FontStyle.Italic,
+            fontSize = 14.sp,
+            letterSpacing = 1.5.sp
+        )
     }
 }
 
@@ -453,5 +553,13 @@ fun HomeScreenPreview() {
             onViewLeaderboard  = {},
             onNavigateSettings = {}
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HowToPlayDialogPreview() {
+    LaneRushTheme(darkTheme = true) {
+        HowToPlayDialog(onDismiss = {})
     }
 }

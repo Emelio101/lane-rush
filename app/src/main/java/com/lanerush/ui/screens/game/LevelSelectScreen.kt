@@ -5,12 +5,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,40 +27,53 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lanerush.domain.model.CarColor
 import com.lanerush.domain.model.Difficulty
+import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.Levels
+import com.lanerush.domain.model.SpeedUnit
 import com.lanerush.domain.model.UserSettings
 import com.lanerush.ui.theme.LaneRushTheme
+import com.lanerush.ui.theme.RacingCyan
+import com.lanerush.ui.theme.RacingGold
+import com.lanerush.ui.theme.RacingGreen
+import com.lanerush.ui.theme.RacingOrange
+import com.lanerush.ui.theme.RacingRed
 
-// ── Palette ───────────────────────────────────────────────────────────────
-private object LSC {
-    val bg       = Color(0xFF060912)
-    val surface  = Color(0xFF0E1428)
-    val cyan     = Color(0xFF00D4FF)
-    val white    = Color.White
-    val dim      = Color.White.copy(alpha = 0.55f)
-    val dimmer   = Color.White.copy(alpha = 0.18f)
+private fun Difficulty.accentColor(): Color = when (this) {
+    Difficulty.EASY   -> RacingGreen
+    Difficulty.MEDIUM -> RacingGold
+    Difficulty.HARD   -> RacingRed
+}
 
-    val difficultyColor = mapOf(
-        Difficulty.EASY   to Color(0xFF00E676),
-        Difficulty.MEDIUM to Color(0xFFFFD600),
-        Difficulty.HARD   to Color(0xFFFF2D55)
-    )
-    val difficultyEmoji = mapOf(
-        Difficulty.EASY   to "🟢",
-        Difficulty.MEDIUM to "🟡",
-        Difficulty.HARD   to "🔴"
-    )
-    val difficultyDesc = mapOf(
-        Difficulty.EASY   to "Relaxed traffic, gentle acceleration",
-        Difficulty.MEDIUM to "Standard challenge",
-        Difficulty.HARD   to "Dense obstacles, lightning rivals"
-    )
+private fun Difficulty.icon(): ImageVector = when (this) {
+    Difficulty.EASY   -> Icons.Default.Speed
+    Difficulty.MEDIUM -> Icons.Default.Bolt
+    Difficulty.HARD   -> Icons.Default.Warning
+}
+
+private fun Difficulty.description(): String = when (this) {
+    Difficulty.EASY   -> "Relaxed traffic, gentle pace"
+    Difficulty.MEDIUM -> "Balanced grid & rivals"
+    Difficulty.HARD   -> "Dense hazards, fierce rivals"
+}
+
+private fun CarColor.swatchColor(): Color = when (this) {
+    CarColor.CYAN    -> RacingCyan
+    CarColor.CRIMSON -> RacingRed
+    CarColor.GOLD    -> RacingGold
+    CarColor.EMERALD -> RacingGreen
+    CarColor.VIOLET  -> Color(0xFFAA00FF)
+    CarColor.ORANGE  -> RacingOrange
+    CarColor.ARCTIC  -> Color(0xFFEAF2FF)
 }
 
 @Composable
@@ -71,8 +90,10 @@ fun LevelSelectScreen(
         selectedLevel      = selectedLevel,
         selectedDifficulty = selectedDifficulty,
         maxUnlockedLevel   = settings.maxUnlockedLevel,
+        selectedCarColor   = settings.carColor,
         onLevelSelect      = { viewModel.setLevel(it) },
         onDifficultySelect = { viewModel.setDifficulty(it) },
+        onCarColorSelect   = { viewModel.updateCarColor(it) },
         onStartGame        = {
             viewModel.startGame()  // reads targetFps + slipstreamEnabled from settings internally
             onStartGame()          // then navigate
@@ -87,13 +108,16 @@ fun LevelSelectContent(
     selectedLevel: Int,
     selectedDifficulty: Difficulty,
     maxUnlockedLevel: Int,
+    selectedCarColor: CarColor = CarColor.CYAN,
     onLevelSelect: (Int) -> Unit,
     onDifficultySelect: (Difficulty) -> Unit,
+    onCarColorSelect: (CarColor) -> Unit = {},
     onStartGame: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Scaffold(
-        containerColor = LSC.bg,
+        containerColor = colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -101,11 +125,16 @@ fun LevelSelectContent(
                         Text(
                             "RACE SETUP",
                             fontWeight    = FontWeight.Black,
+                            fontStyle     = FontStyle.Italic,
                             fontSize      = 18.sp,
                             letterSpacing = 3.sp,
-                            color         = LSC.white
+                            color         = colorScheme.onBackground
                         )
-                        Text("Choose your challenge", fontSize = 11.sp, color = LSC.dim)
+                        Text(
+                            "Configure grid & track",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 navigationIcon = {
@@ -114,10 +143,10 @@ fun LevelSelectContent(
                             Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.07f))
+                                .background(colorScheme.surfaceVariant)
                                 .drawBehind {
                                     drawRoundRect(
-                                        LSC.cyan.copy(alpha = 0.2f),
+                                        RacingCyan.copy(alpha = 0.25f),
                                         cornerRadius = CornerRadius(10.dp.toPx()),
                                         style = Stroke(1.dp.toPx())
                                     )
@@ -126,12 +155,16 @@ fun LevelSelectContent(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack, "Back",
-                                tint = LSC.white, modifier = Modifier.size(18.dp)
+                                tint = colorScheme.onSurface, modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LSC.bg)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor             = colorScheme.background,
+                    titleContentColor          = colorScheme.onBackground,
+                    navigationIconContentColor = colorScheme.onBackground
+                )
             )
         }
     ) { padding ->
@@ -139,37 +172,83 @@ fun LevelSelectContent(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(LSC.bg, Color(0xFF0A0E1A))))
+                .background(Brush.verticalGradient(listOf(colorScheme.background, colorScheme.surfaceVariant)))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
 
             // ── DIFFICULTY ────────────────────────────────────────────────
-            SectionHeader("Difficulty")
+            SectionHeader("DIFFICULTY CLASS")
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Difficulty.entries.forEach { diff ->
-                    val accent  = LSC.difficultyColor[diff]!!
-                    val emoji   = LSC.difficultyEmoji[diff]!!
-                    val desc    = LSC.difficultyDesc[diff]!!
                     val selected = diff == selectedDifficulty
                     DifficultyCard(
-                        emoji    = emoji,
-                        label    = diff.label,
-                        desc     = desc,
-                        accent   = accent,
-                        selected = selected,
-                        modifier = Modifier.weight(1f),
-                        onClick  = { onDifficultySelect(diff) }
+                        icon       = diff.icon(),
+                        label      = diff.label.uppercase(),
+                        desc       = diff.description(),
+                        accent     = diff.accentColor(),
+                        selected   = selected,
+                        modifier   = Modifier.weight(1f),
+                        onClick    = { onDifficultySelect(diff) }
                     )
                 }
             }
 
+            // ── VEHICLE LIVERY ────────────────────────────────────────────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader("VEHICLE LIVERY")
+                Text(
+                    text = selectedCarColor.label.uppercase(),
+                    color = selectedCarColor.swatchColor(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 1.sp
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CarColor.entries.forEach { carColor ->
+                    val swatch = carColor.swatchColor()
+                    val isSelected = carColor == selectedCarColor
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(swatch.copy(alpha = if (isSelected) 0.25f else 0.10f))
+                            .drawBehind {
+                                drawCircle(
+                                    color = if (isSelected) swatch else colorScheme.onSurface.copy(alpha = 0.14f),
+                                    style = Stroke(if (isSelected) 2.dp.toPx() else 1.dp.toPx())
+                                )
+                            }
+                            .clickable { onCarColorSelect(carColor) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(swatch)
+                        )
+                    }
+                }
+            }
+
             // ── LEVEL ─────────────────────────────────────────────────────
-            SectionHeader("Level Selection  (Rank 1 to unlock next)")
+            SectionHeader("TRACK SELECTION  •  P1 TO UNLOCK NEXT")
             val levels = Levels.all
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 levels.chunked(2).forEach { row ->
@@ -177,12 +256,13 @@ fun LevelSelectContent(
                         row.forEach { lvl ->
                             val isLocked = lvl.level > maxUnlockedLevel
                             LevelCard(
-                                level    = lvl.level,
-                                distance = "${lvl.maxDistance.toInt()}m",
-                                selected = lvl.level == selectedLevel,
-                                isLocked = isLocked,
-                                modifier = Modifier.weight(1f),
-                                onClick  = { if (!isLocked) onLevelSelect(lvl.level) }
+                                level       = lvl.level,
+                                trackName   = lvl.description,
+                                distance    = "${lvl.maxDistance.toInt()}m",
+                                selected    = lvl.level == selectedLevel,
+                                isLocked    = isLocked,
+                                modifier    = Modifier.weight(1f),
+                                onClick     = { if (!isLocked) onLevelSelect(lvl.level) }
                             )
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -190,7 +270,7 @@ fun LevelSelectContent(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             // ── START ─────────────────────────────────────────────────────
             Button(
@@ -200,19 +280,22 @@ fun LevelSelectContent(
                     .height(60.dp)
                     .drawBehind {
                         drawRoundRect(
-                            LSC.cyan.copy(alpha = 0.3f),
+                            RacingCyan.copy(alpha = 0.3f),
                             cornerRadius = CornerRadius(16.dp.toPx()),
                             style = Stroke(6.dp.toPx())
                         )
                     },
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = LSC.cyan)
+                colors = ButtonDefaults.buttonColors(containerColor = RacingCyan)
             ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     "START RACE",
-                    color      = Color.Black,
-                    fontWeight = FontWeight.Black,
-                    fontSize   = 16.sp,
+                    color         = Color.Black,
+                    fontWeight    = FontWeight.Black,
+                    fontStyle     = FontStyle.Italic,
+                    fontSize      = 16.sp,
                     letterSpacing = 2.sp
                 )
             }
@@ -224,11 +307,12 @@ fun LevelSelectContent(
 
 @Composable
 private fun SectionHeader(text: String) {
+    val colorScheme = MaterialTheme.colorScheme
     Text(
         text,
-        color         = LSC.dim,
-        fontSize      = 12.sp,
-        fontWeight    = FontWeight.Bold,
+        color         = colorScheme.onSurfaceVariant,
+        fontSize      = 11.sp,
+        fontWeight    = FontWeight.ExtraBold,
         letterSpacing = 1.5.sp,
         modifier      = Modifier.padding(start = 4.dp)
     )
@@ -236,7 +320,7 @@ private fun SectionHeader(text: String) {
 
 @Composable
 private fun DifficultyCard(
-    emoji: String,
+    icon: ImageVector,
     label: String,
     desc: String,
     accent: Color,
@@ -244,41 +328,59 @@ private fun DifficultyCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val bgColor by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.12f) else LSC.surface,
+        if (selected) accent.copy(alpha = 0.14f) else colorScheme.surface,
         tween(250), label = "bg"
     )
 
     Surface(
         onClick = onClick,
         modifier = modifier
-            .height(110.dp)
+            .height(112.dp)
             .clip(RoundedCornerShape(18.dp))
             .drawBehind {
                 drawRoundRect(
-                    if (selected) accent else LSC.white.copy(alpha = 0.05f),
+                    if (selected) accent else colorScheme.onSurface.copy(alpha = 0.08f),
                     cornerRadius = CornerRadius(18.dp.toPx()),
-                    style = Stroke(1.dp.toPx())
+                    style = Stroke(if (selected) 1.5.dp.toPx() else 1.dp.toPx())
                 )
             },
         color = bgColor,
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(
-            Modifier.padding(12.dp),
+            Modifier.padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(emoji, fontSize = 24.sp)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            }
             Spacer(Modifier.height(6.dp))
-            Text(label, color = if (selected) accent else LSC.white, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Spacer(Modifier.height(2.dp))
+            Text(
+                label,
+                color = if (selected) accent else colorScheme.onSurface,
+                fontWeight = FontWeight.Black,
+                fontStyle = FontStyle.Italic,
+                fontSize = 12.sp,
+                letterSpacing = 0.8.sp
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 desc,
-                color = if (selected) accent.copy(alpha = 0.7f) else LSC.dimmer,
+                color = if (selected) colorScheme.onSurface.copy(alpha = 0.78f) else colorScheme.onSurfaceVariant,
                 fontSize = 8.sp,
                 lineHeight = 10.sp,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -287,68 +389,91 @@ private fun DifficultyCard(
 @Composable
 private fun LevelCard(
     level: Int,
+    trackName: String,
     distance: String,
     selected: Boolean,
     isLocked: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val accent = if (isLocked) Color.Gray else levelAccent(level)
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = if (isLocked) colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else levelAccent(level)
     val bgColor by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.15f) else LSC.surface,
+        if (selected) accent.copy(alpha = 0.14f) else colorScheme.surface,
         tween(200), label = "bg"
     )
 
     Row(
         modifier = modifier
-            .height(56.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isLocked) LSC.bg.copy(alpha = 0.5f) else bgColor)
+            .background(if (isLocked) colorScheme.surface.copy(alpha = 0.45f) else bgColor)
             .drawBehind {
                 drawRoundRect(
-                    if (selected) accent else LSC.white.copy(alpha = 0.05f),
+                    if (selected) accent else colorScheme.onSurface.copy(alpha = 0.08f),
                     cornerRadius = CornerRadius(14.dp.toPx()),
-                    style = Stroke(1.dp.toPx())
+                    style = Stroke(if (selected) 1.5.dp.toPx() else 1.dp.toPx())
                 )
             }
             .clickable(enabled = !isLocked) { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
             Box(
                 Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (isLocked) Color.DarkGray else if (selected) accent else LSC.dimmer),
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        when {
+                            isLocked -> colorScheme.onSurface.copy(alpha = 0.08f)
+                            selected -> accent
+                            else     -> accent.copy(alpha = 0.16f)
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLocked) {
-                    Icon(Icons.Default.Lock, null, tint = Color.Gray, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Lock, null, tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(13.dp))
                 } else {
                     Text(
                         level.toString(),
-                        color      = if (selected) Color.Black else LSC.white,
+                        color      = if (selected) Color.Black else accent,
                         fontSize   = 12.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        fontStyle  = FontStyle.Italic
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Level $level",
-                color      = if (isLocked) Color.Gray else if (selected) LSC.white else LSC.dim,
-                fontSize   = 14.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    "LVL $level",
+                    color      = if (isLocked) colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else colorScheme.onSurface,
+                    fontSize   = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle  = FontStyle.Italic,
+                    letterSpacing = 0.5.sp
+                )
+                Text(
+                    text = if (isLocked) "Locked" else trackName,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.5f else 0.8f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (!isLocked) {
             Text(
                 distance,
-                color      = if (selected) accent else LSC.dimmer,
+                color      = if (selected) accent else colorScheme.onSurfaceVariant,
                 fontSize   = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -356,11 +481,11 @@ private fun LevelCard(
 
 /** Returns a color that grades from green (level 1) through yellow to red (level 10). */
 private fun levelAccent(level: Int): Color = when {
-    level <= 2  -> Color(0xFF00E676)
+    level <= 2  -> RacingGreen
     level <= 4  -> Color(0xFF69F0AE)
-    level <= 6  -> Color(0xFFFFD600)
-    level <= 8  -> Color(0xFFFF6D00)
-    else        -> Color(0xFFFF2D55)
+    level <= 6  -> RacingGold
+    level <= 8  -> RacingOrange
+    else        -> RacingRed
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -226,6 +227,7 @@ private fun LogoBlock(glowPulse: Float) {
             "LANE",
             fontSize      = 58.sp,
             fontWeight    = FontWeight.Black,
+            fontStyle     = FontStyle.Italic,
             color         = colorScheme.onBackground,
             letterSpacing = 14.sp
         )
@@ -236,6 +238,7 @@ private fun LogoBlock(glowPulse: Float) {
                 "RUSH",
                 fontSize      = 76.sp,
                 fontWeight    = FontWeight.Black,
+                fontStyle     = FontStyle.Italic,
                 color         = colorScheme.secondary,
                 letterSpacing = 8.sp
             )

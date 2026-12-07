@@ -156,12 +156,12 @@ fun GameContent(
 
     val animatedPlayerLane by animateFloatAsState(
         targetValue   = gameState.player.lane.toFloat(),
-        animationSpec = tween(durationMillis = 190, easing = LinearOutSlowInEasing),
+        animationSpec = tween(durationMillis = 120, easing = LinearOutSlowInEasing),
         label         = "playerLaneAnim"
     )
     val laneDiff        = gameState.player.lane.toFloat() - animatedPlayerLane
     val playerTiltAngle = laneDiff * 24f
-    val speedFraction   = (gameState.currentSpeed / gameState.difficulty.maxSpeed).coerceIn(0f, 1f)
+    val speedFraction   = (gameState.currentSpeed / GameConstants.BASE_MAX_SPEED).coerceIn(0f, 1f)
 
     LaunchedEffect(gameState.carIntegrity) {
         if (gameState.carIntegrity < GameConstants.INTEGRITY_FULL) {
@@ -266,7 +266,6 @@ fun GameContent(
         // Top Telemetry Bar
         HUDOverlay(
             state         = gameState,
-            unit          = settings.speedUnit,
             settings      = settings,
             dynamicFps    = dynamicFps,
             onTogglePause = onTogglePause

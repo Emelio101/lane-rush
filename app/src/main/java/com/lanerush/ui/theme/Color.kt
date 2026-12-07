@@ -7,6 +7,12 @@ val RacingCyan = Color(0xFF00D4FF)
 val RacingGold = Color(0xFFFFD600)
 val RacingRed  = Color(0xFFFF2D55)
 
+// Motorsport Telemetry Accents
+val RacingGreen  = Color(0xFF00E676)
+val RacingOrange = Color(0xFFFF9100)
+val RacingSilver = Color(0xFFE0E6ED)
+val RacingBronze = Color(0xFFFF9E5E)
+
 // Dark Theme Palette
 val DarkBg0 = Color(0xFF060912)
 val DarkSurface = Color(0xFF121828)

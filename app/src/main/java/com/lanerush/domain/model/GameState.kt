@@ -8,8 +8,8 @@ enum class Difficulty {
 
     // Speed the car gains per tick (60fps) when throttle is held
     val accelerationRate: Float get() = when (this) {
-        EASY   -> 0.00075f  // gentle ramp
-        MEDIUM -> 0.00115f  // standard
+        EASY   -> 0.00110f  // smooth & responsive
+        MEDIUM -> 0.00130f  // balanced
         HARD   -> 0.00155f  // punchy
     }
 
@@ -27,12 +27,8 @@ enum class Difficulty {
         HARD   -> 0.02f
     }
 
-    // Ceiling (300 km/h, 331 km/h, 372 km/h base; +15% with DRS)
-    val maxSpeed: Float get() = when (this) {
-        EASY   -> 1.25f
-        MEDIUM -> 1.38f
-        HARD   -> 1.55f
-    }
+    // Ceiling: unified 500 km/h base across all difficulties (+50 km/h with DRS)
+    val maxSpeed: Float get() = GameConstants.BASE_MAX_SPEED
 
     // Obstacle spawn probability per tick
     val obstacleDensity: Float get() = when (this) {
@@ -41,11 +37,11 @@ enum class Difficulty {
         HARD   -> 0.024f
     }
 
-    // Rival speed multiplier
+    // Rival speed multiplier (Easy: 121-185 km/h, Medium: 161-247 km/h, Hard: 209-321 km/h)
     val rivalSpeedMultiplier: Float get() = when (this) {
-        EASY   -> 0.70f
-        MEDIUM -> 0.95f
-        HARD   -> 1.25f
+        EASY   -> 0.75f
+        MEDIUM -> 1.00f
+        HARD   -> 1.30f
     }
 }
 
@@ -80,6 +76,8 @@ object GameConstants {
     const val INITIAL_SPEED       = 0.0f   // always starts at rest
     const val KMH_SCALE           = 240f
     const val MPH_SCALE           = 149f
+    const val BASE_MAX_SPEED      = 500f / KMH_SCALE   // 500 km/h base cap across all difficulties
+    const val DRS_SPEED_BOOST     = 50f / KMH_SCALE    // +50 km/h DRS + slipstream boost (550 km/h max)
     const val HIGH_SPEED_DNF_KMH  = 250f
     const val INTEGRITY_FULL      = 100
     const val INTEGRITY_LIGHT     = 65
@@ -105,6 +103,15 @@ fun nextDamageIntegrity(currentIntegrity: Int): Int = when {
     currentIntegrity > GameConstants.INTEGRITY_LIGHT -> GameConstants.INTEGRITY_LIGHT
     currentIntegrity > GameConstants.INTEGRITY_HEAVY -> GameConstants.INTEGRITY_HEAVY
     else                                             -> GameConstants.INTEGRITY_DNF
+}
+
+/**
+ * Restores one damage tier on repair kit pickup:
+ * 30% -> 65% -> 100%.
+ */
+fun previousDamageIntegrity(currentIntegrity: Int): Int = when {
+    currentIntegrity < GameConstants.INTEGRITY_LIGHT -> GameConstants.INTEGRITY_LIGHT
+    else                                             -> GameConstants.INTEGRITY_FULL
 }
 
 /**
@@ -137,6 +144,8 @@ data class GameState(
     val carIntegrity: Int           = GameConstants.INTEGRITY_FULL,
     val raceResult: RaceResult      = RaceResult.NONE,
     val lastImpactTick: Long        = -100L,
+    val calloutText: String?        = null,
+    val calloutTick: Long           = -100L,
     val gapAhead: String?           = null, // e.g. "+0.450"
     val gapBehind: String?          = null, // e.g. "-1.200"
     val startLights: Int            = -1,   // 0 to 5 (red lights), -1 (race on/hidden)

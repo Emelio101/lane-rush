@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -99,6 +100,7 @@ fun SettingsContent(
                         Text(
                             "SETTINGS",
                             fontWeight    = FontWeight.Black,
+                            fontStyle     = FontStyle.Italic,
                             fontSize      = 18.sp,
                             letterSpacing = 3.sp,
                             color         = colorScheme.onBackground
@@ -234,8 +236,8 @@ fun SettingsContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Slipstream", color = colorScheme.onSurface, fontSize = 14.sp)
-                        Text("Get a speed boost when tailing rivals.", fontSize = 11.sp, color = colorScheme.onSurfaceVariant)
+                        Text("Slipstream & DRS", color = colorScheme.onSurface, fontSize = 14.sp)
+                        Text("Draft behind rivals with throttle held to activate DRS (+15% top speed).", fontSize = 11.sp, color = colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = settings.isSlipstreamEnabled,

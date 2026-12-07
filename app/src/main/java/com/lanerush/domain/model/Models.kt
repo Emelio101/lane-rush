@@ -30,6 +30,16 @@ enum class LeaderboardCategory {
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 enum class SpeedUnit { KMH, MPH }
 
+enum class CarColor(val label: String) {
+    CYAN("Apex Cyan"),
+    CRIMSON("Inferno Red"),
+    GOLD("Solar Gold"),
+    EMERALD("Neon Green"),
+    VIOLET("Hyper Violet"),
+    ORANGE("Papaya Orange"),
+    ARCTIC("Arctic White")
+}
+
 data class UserSettings(
     val theme: AppTheme = AppTheme.SYSTEM,
     val speedUnit: SpeedUnit = SpeedUnit.KMH,
@@ -39,7 +49,8 @@ data class UserSettings(
     val isSlipstreamEnabled: Boolean = true,
     val targetFps: Int = 60,
     val showFps: Boolean = false,
-    val maxUnlockedLevel: Int = 1
+    val maxUnlockedLevel: Int = 1,
+    val carColor: CarColor = CarColor.CYAN
 )
 
 data class GameEntity(
@@ -51,5 +62,5 @@ data class GameEntity(
 )
 
 enum class EntityType {
-    PLAYER, AI, OBSTACLE
+    PLAYER, AI, OBSTACLE, BOOST_PAD, REPAIR_KIT
 }

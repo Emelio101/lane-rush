@@ -1,5 +1,6 @@
 package com.lanerush.ui.screens.game
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -87,7 +88,6 @@ internal fun SpeedUnit.label(): String = if (this == SpeedUnit.KMH) "KM/H" else 
 @Composable
 fun HUDOverlay(
     state: GameState,
-    unit: SpeedUnit,
     settings: UserSettings,
     dynamicFps: Int,
     onTogglePause: () -> Unit
@@ -311,6 +311,34 @@ fun HUDOverlay(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
         }
+
+        // Near-Miss / Boost Pad / Repair Kit Callout Pill
+        val calloutAge = state.ticks - state.calloutTick
+        val calloutText = state.calloutText
+        if (calloutText != null && calloutAge in 0L..90L && !state.isGameOver && !state.isStarting) {
+            val calloutColor = when {
+                calloutText.startsWith("REPAIRED") -> GameColors.green
+                calloutText.startsWith("NEAR")     -> GameColors.yellow
+                else                               -> GameColors.laneGlow
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                color = GameColors.hudBg,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, calloutColor.copy(alpha = 0.7f)),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text(
+                    text = calloutText,
+                    color = calloutColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                )
+            }
+        }
     }
 }
 
@@ -391,7 +419,7 @@ internal fun SpeedometerCluster(
     isDrafting: Boolean,
     isDrsActive: Boolean = false,
     unit: SpeedUnit,
-    modifier: Modifier = Modifier
+    @SuppressLint("ModifierParameter") modifier: Modifier = Modifier
 ) {
     val displaySpeed = currentSpeed.toDisplaySpeed(unit)
     val animatedFill by animateFloatAsState(
@@ -503,7 +531,7 @@ internal fun SpeedometerCluster(
 internal fun PositionLadder(
     rank: Int,
     totalRacers: Int = 6,
-    modifier: Modifier = Modifier
+    @SuppressLint("ModifierParameter") modifier: Modifier = Modifier
 ) {
     val count = totalRacers.coerceAtLeast(rank).coerceAtLeast(1)
     Surface(
@@ -1082,7 +1110,6 @@ fun HUDOverlayPreview() {
                 gapAhead = "+0.412",
                 gapBehind = "-1.105"
             ),
-            unit = SpeedUnit.KMH,
             settings = UserSettings(showFps = true),
             dynamicFps = 60,
             onTogglePause = {}

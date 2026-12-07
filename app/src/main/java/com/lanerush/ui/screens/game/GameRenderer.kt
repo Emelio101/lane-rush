@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import com.lanerush.domain.model.CarColor
+import com.lanerush.domain.model.EntityType
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.GameEntity
 import com.lanerush.domain.model.GameState
@@ -77,6 +79,16 @@ private val playerLivery = CarLivery(
     rim       = GameColors.laneGlow
 )
 
+private fun liveryFor(carColor: CarColor): CarLivery = when (carColor) {
+    CarColor.CYAN    -> playerLivery
+    CarColor.CRIMSON -> CarLivery(Color(0xFFFF2D55), Color(0xFF88001D), Color(0xFFFF9EB0), Color(0x66FF2D55), Color(0xFFFFC2CE), Color(0xFFFF5C7C))
+    CarColor.GOLD    -> CarLivery(Color(0xFFFFD600), Color(0xFF8A6800), Color(0xFFFFF59D), Color(0x66FFD600), Color(0xFFFFF9C4), Color(0xFFFFEA00))
+    CarColor.EMERALD -> CarLivery(Color(0xFF00E676), Color(0xFF006B35), Color(0xFFB9F6CA), Color(0x6600E676), Color(0xFFCCFF90), Color(0xFF00E676))
+    CarColor.VIOLET  -> CarLivery(Color(0xFFAA00FF), Color(0xFF4E007A), Color(0xFFE6B3FF), Color(0x66AA00FF), Color(0xFFEA80FC), Color(0xFFD500F9))
+    CarColor.ORANGE  -> CarLivery(Color(0xFFFF7A00), Color(0xFF8F3800), Color(0xFFFFCC99), Color(0x66FF7A00), Color(0xFFFFE0B2), Color(0xFFFF9100))
+    CarColor.ARCTIC  -> CarLivery(Color(0xFFEAF2FF), Color(0xFF6B7C93), Color(0xFFFFFFFF), Color(0x66B8D8FF), Color(0xFFFFFFFF), Color(0xFF80D8FF))
+}
+
 private val rivalLiveries = listOf(
     CarLivery(Color(0xFFFF2D55), Color(0xFF88001D), Color(0xFFFF9EB0), Color(0x55FF2D55), Color(0xFFFFB3C1), Color(0xFFFF5C7C)),
     CarLivery(Color(0xFFFFB300), Color(0xFF8A5600), Color(0xFFFFE599), Color(0x55FFB300), Color(0xFFFFE082), Color(0xFFFFCA28)),
@@ -96,7 +108,8 @@ internal fun DrawScope.drawRaceScene(
 ) {
     val laneW         = size.width / GameConstants.LANES
     val viewH         = size.height
-    val yScale        = 78f - (speedFraction * 26f)
+    val yScale        = 78f - (speedFraction * 52f)
+    val verticalZoom  = (yScale / 78f).coerceIn(0.45f, 1f)
     val playerScreenY = viewH - 315f
     val horizonY      = viewH * 0.055f
     val scrollPx      = state.distanceTravelled * yScale
@@ -260,16 +273,16 @@ internal fun DrawScope.drawRaceScene(
         }
     }
 
-    // 6. Obstacles (Modern Chicane Barriers)
+    // 6. Obstacles & Track Pickups (Modern Chicane Barriers, Boost Pads, Repair Kits)
     state.obstacles.forEach { obs ->
         val screenY = playerScreenY - (obs.y - state.player.y) * yScale
-        if (screenY in -220f..viewH + 220f) {
-            drawModernBarrier(
-                center    = Offset(obs.lane * laneW + laneW / 2f, screenY),
-                laneW     = laneW,
-                glowPulse = glowPulse,
-                tick      = tick
-            )
+        if (screenY in (horizonY - 12f)..(viewH + 220f)) {
+            val center = Offset(obs.lane * laneW + laneW / 2f, screenY)
+            when (obs.type) {
+                EntityType.BOOST_PAD  -> drawBoostPad(center, laneW, verticalZoom, glowPulse, tick)
+                EntityType.REPAIR_KIT -> drawRepairKit(center, laneW, verticalZoom, glowPulse)
+                else                  -> drawModernBarrier(center, laneW, verticalZoom, glowPulse, tick)
+            }
         }
     }
 
@@ -290,6 +303,7 @@ internal fun DrawScope.drawRaceScene(
             throttleOn    = true,
             isBraking     = false,
             speedFraction = 0.5f,
+            verticalZoom  = verticalZoom,
             isDrafting    = false,
             tick          = tick
         )
@@ -316,13 +330,14 @@ internal fun DrawScope.drawRaceScene(
         playerScreenY = playerScreenY,
         yScale        = yScale,
         isPlayer      = true,
-        livery        = playerLivery,
+        livery        = liveryFor(settings.carColor),
         glowPulse     = glowPulse,
         visualLane    = animatedPlayerLane,
         tiltAngle     = playerTiltAngle,
         throttleOn    = state.throttleOn,
         isBraking     = isBraking,
         speedFraction = speedFraction,
+        verticalZoom  = verticalZoom,
         isDrafting    = state.isDrsActive || (state.isDrafting && settings.isSlipstreamEnabled),
         tick          = tick
     )
@@ -416,6 +431,7 @@ private fun DrawScope.drawModernCar(
     throttleOn: Boolean,
     isBraking: Boolean,
     speedFraction: Float,
+    verticalZoom: Float,
     isDrafting: Boolean,
     tick: Float
 ) {
@@ -424,7 +440,7 @@ private fun DrawScope.drawModernCar(
     if (screenY !in -420f..size.height + 420f) return
 
     val carW = (laneW * 0.58f).coerceAtMost(124f)
-    val carH = 178f
+    val carH = 178f * verticalZoom
     val cx   = visualLane * laneW + laneW / 2f
     val left = cx - carW / 2f
     val top  = screenY - carH / 2f
@@ -694,11 +710,12 @@ private fun DrawScope.drawModernCar(
 private fun DrawScope.drawModernBarrier(
     center: Offset,
     laneW: Float,
+    verticalZoom: Float,
     glowPulse: Float,
     tick: Float
 ) {
     val w = (laneW * 0.76f).coerceAtMost(152f)
-    val h = 44f
+    val h = 44f * verticalZoom
     val l = center.x - w / 2f
     val t = center.y - h / 2f
 
@@ -761,4 +778,94 @@ private fun DrawScope.drawModernBarrier(
         drawCircle(beaconCol.copy(alpha = 0.45f * glowPulse), 12f, Offset(bx, center.y))
         drawCircle(beaconCol, 4.5f, Offset(bx, center.y))
     }
+}
+
+private fun DrawScope.drawBoostPad(
+    center: Offset,
+    laneW: Float,
+    verticalZoom: Float,
+    glowPulse: Float,
+    tick: Float
+) {
+    val w = (laneW * 0.56f).coerceAtMost(112f)
+    val h = 76f * verticalZoom
+    val l = center.x - w / 2f
+    val t = center.y - h / 2f
+
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(GameColors.laneGlow.copy(alpha = 0.45f * glowPulse), Color.Transparent),
+            center = center,
+            radius = w * 0.85f
+        ),
+        topLeft = Offset(l - 16f, t - 16f),
+        size = Size(w + 32f, h + 32f)
+    )
+
+    drawRoundRect(
+        color = Color(0xAA081526),
+        topLeft = Offset(l, t),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(10f)
+    )
+    drawRoundRect(
+        color = GameColors.laneGlow.copy(alpha = 0.7f),
+        topLeft = Offset(l, t),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(10f),
+        style = Stroke(1.5f.dp.toPx())
+    )
+
+    // 3 forward-pointing animated speed chevrons
+    val phase = (tick * 3f) % 1f
+    for (i in 0..2) {
+        val cy = t + h * 0.76f - i * (h * 0.24f) - phase * (h * 0.12f)
+        val alpha = (0.45f + 0.55f * ((i + 1) / 3f)).coerceIn(0f, 1f)
+        val chevron = Path().apply {
+            moveTo(center.x - w * 0.30f, cy + 8f)
+            lineTo(center.x, cy - 8f)
+            lineTo(center.x + w * 0.30f, cy + 8f)
+        }
+        drawPath(
+            path = chevron,
+            color = GameColors.laneGlow.copy(alpha = alpha),
+            style = Stroke(width = 4f.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
+
+private fun DrawScope.drawRepairKit(
+    center: Offset,
+    laneW: Float,
+    verticalZoom: Float,
+    glowPulse: Float
+) {
+    val r = ((laneW * 0.22f).coerceIn(22f, 34f)) * verticalZoom.coerceAtLeast(0.65f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(GameColors.green.copy(alpha = 0.5f * glowPulse), Color.Transparent),
+            center = center,
+            radius = r * 2.1f
+        ),
+        radius = r * 2.1f,
+        center = center
+    )
+    drawCircle(color = Color(0xCC061A12), radius = r, center = center)
+    drawCircle(color = GameColors.green, radius = r, center = center, style = Stroke(2.dp.toPx()))
+
+    // Crisp repair cross
+    val arm = r * 0.48f
+    val thickness = r * 0.28f
+    drawRoundRect(
+        color = GameColors.green,
+        topLeft = Offset(center.x - thickness / 2f, center.y - arm),
+        size = Size(thickness, arm * 2f),
+        cornerRadius = CornerRadius(3f)
+    )
+    drawRoundRect(
+        color = GameColors.green,
+        topLeft = Offset(center.x - arm, center.y - thickness / 2f),
+        size = Size(arm * 2f, thickness),
+        cornerRadius = CornerRadius(3f)
+    )
 }

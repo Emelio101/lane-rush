@@ -1,5 +1,7 @@
 package com.lanerush.domain.model
 
+import kotlin.math.roundToInt
+
 // ── Difficulty ────────────────────────────────────────────────────────────
 enum class Difficulty {
     EASY, MEDIUM, HARD;
@@ -27,7 +29,7 @@ enum class Difficulty {
         HARD   -> 0.02f
     }
 
-    // Ceiling: unified 500 km/h base across all difficulties (+50 km/h with DRS)
+    // Ceiling: unified 1000 km/h base across all difficulties (+50 km/h with DRS)
     val maxSpeed: Float get() = GameConstants.BASE_MAX_SPEED
 
     // Obstacle spawn probability per tick
@@ -75,9 +77,10 @@ object GameConstants {
     const val TICK_RATE_MS        = 16L
     const val INITIAL_SPEED       = 0.0f   // always starts at rest
     const val KMH_SCALE           = 240f
-    const val MPH_SCALE           = 149f
-    const val BASE_MAX_SPEED      = 500f / KMH_SCALE   // 500 km/h base cap across all difficulties
-    const val DRS_SPEED_BOOST     = 50f / KMH_SCALE    // +50 km/h DRS + slipstream boost (550 km/h max)
+    const val KMH_TO_MPH          = 0.6213712f // 1 / 1.609344
+    const val MPH_SCALE           = KMH_SCALE * KMH_TO_MPH
+    const val BASE_MAX_SPEED      = 1000f / KMH_SCALE  // 1000 km/h base cap across all difficulties
+    const val DRS_SPEED_BOOST     = 50f / KMH_SCALE    // +50 km/h DRS + slipstream boost (1050 km/h max)
     const val HIGH_SPEED_DNF_KMH  = 250f
     const val INTEGRITY_FULL      = 100
     const val INTEGRITY_LIGHT     = 65
@@ -156,3 +159,20 @@ data class GameState(
     // Whether the player's finger is currently held down (throttle)
     val throttleOn: Boolean         = false
 )
+
+/**
+ * Converts an internal engine speed (where 1.0f == [GameConstants.KMH_SCALE] km/h)
+ * to a rounded display value in [unit].
+ */
+fun Float.toDisplaySpeed(unit: SpeedUnit): Int {
+    val kmh = this * GameConstants.KMH_SCALE
+    return when (unit) {
+        SpeedUnit.KMH -> kmh.roundToInt()
+        SpeedUnit.MPH -> (kmh * GameConstants.KMH_TO_MPH).roundToInt()
+    }
+}
+
+fun SpeedUnit.label(): String = when (this) {
+    SpeedUnit.KMH -> "KM/H"
+    SpeedUnit.MPH -> "MPH"
+}

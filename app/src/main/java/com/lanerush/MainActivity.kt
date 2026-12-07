@@ -226,7 +226,11 @@ fun LaneRushApp(
                     }
                 }
             )
-            LeaderboardScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
+            LeaderboardScreen(
+                viewModel      = vm,
+                speedUnit      = settings.speedUnit,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

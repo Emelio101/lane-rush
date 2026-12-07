@@ -35,6 +35,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.lanerush.domain.model.LeaderboardCategory
 import com.lanerush.domain.model.Score
+import com.lanerush.domain.model.SpeedUnit
+import com.lanerush.domain.model.label
+import com.lanerush.domain.model.toDisplaySpeed
 import com.lanerush.ui.theme.LaneRushTheme
 import com.lanerush.ui.theme.RacingBronze
 import com.lanerush.ui.theme.RacingGold
@@ -46,6 +49,7 @@ import com.lanerush.ui.theme.RacingSilver
 @Composable
 fun LeaderboardScreen(
     viewModel: LeaderboardViewModel,
+    speedUnit: SpeedUnit = SpeedUnit.KMH,
     onNavigateBack: () -> Unit
 ) {
     val scores           by viewModel.scores.collectAsState()
@@ -62,6 +66,7 @@ fun LeaderboardScreen(
         isLoading        = isLoading,
         isRefreshing     = isRefreshing,
         selectedCategory = selectedCategory,
+        speedUnit        = speedUnit,
         currentUserId    = currentUserId,
         currentUserScore = currentUserScore,
         onRefresh        = { viewModel.fetchTopScores(isRefresh = true) },
@@ -80,6 +85,7 @@ fun LeaderboardContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     selectedCategory: LeaderboardCategory,
+    speedUnit: SpeedUnit = SpeedUnit.KMH,
     currentUserId: String?,
     currentUserScore: Score?,
     onRefresh: () -> Unit,
@@ -186,8 +192,9 @@ fun LeaderboardContent(
                 // ── Podium header for top-3 ─────────────────────────────────
                 if (scores.size >= 3 && !isLoading) {
                     PodiumRow(
-                        scores   = scores.take(3),
-                        category = selectedCategory
+                        scores    = scores.take(3),
+                        category  = selectedCategory,
+                        speedUnit = speedUnit
                     )
                     Spacer(Modifier.height(4.dp))
                 }
@@ -253,6 +260,7 @@ fun LeaderboardContent(
                                     rank          = index + offset,
                                     score         = score,
                                     category      = selectedCategory,
+                                    speedUnit     = speedUnit,
                                     isHighlighted = score.uid == currentUserId
                                 )
                             }
@@ -287,6 +295,7 @@ fun LeaderboardContent(
                             rank          = 0,
                             score         = currentUserScore,
                             category      = selectedCategory,
+                            speedUnit     = speedUnit,
                             isHighlighted = true
                         )
                     }
@@ -300,7 +309,7 @@ fun LeaderboardContent(
 //  PODIUM  (top 3 in a visually distinct block)
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun PodiumRow(scores: List<Score>, category: LeaderboardCategory) {
+private fun PodiumRow(scores: List<Score>, category: LeaderboardCategory, speedUnit: SpeedUnit) {
     val colorScheme = MaterialTheme.colorScheme
     // Order: 2nd, 1st, 3rd
     val order   = listOf(1, 0, 2)
@@ -320,7 +329,7 @@ private fun PodiumRow(scores: List<Score>, category: LeaderboardCategory) {
             val podiumH  = heights[i]
             val medalCol = medals[i]
             val rank     = ranks[i]
-            val value    = scoreValue(score, category)
+            val value    = scoreValue(score, category, speedUnit)
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -401,6 +410,7 @@ fun LeaderboardItem(
     rank: Int,
     score: Score,
     category: LeaderboardCategory,
+    speedUnit: SpeedUnit = SpeedUnit.KMH,
     isHighlighted: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -466,7 +476,7 @@ fun LeaderboardItem(
 
             // Value
             Text(
-                scoreValue(score, category),
+                scoreValue(score, category, speedUnit),
                 color      = if (isHighlighted) colorScheme.secondary else colorScheme.primary,
                 fontSize   = 14.sp,
                 fontWeight = FontWeight.Bold
@@ -478,10 +488,10 @@ fun LeaderboardItem(
 // ═══════════════════════════════════════════════════════════════════════════
 //  HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
-private fun scoreValue(score: Score, category: LeaderboardCategory) = when (category) {
+private fun scoreValue(score: Score, category: LeaderboardCategory, speedUnit: SpeedUnit) = when (category) {
     LeaderboardCategory.DISTANCE  -> "${score.score} m"
-    LeaderboardCategory.TOP_SPEED -> "${(score.topSpeedReached * 200).toInt()} KM/H"
-    LeaderboardCategory.AVG_SPEED -> "${(score.avgSpeedDuringRace * 200).toInt()} KM/H"
+    LeaderboardCategory.TOP_SPEED -> "${score.topSpeedReached.toDisplaySpeed(speedUnit)} ${speedUnit.label()}"
+    LeaderboardCategory.AVG_SPEED -> "${score.avgSpeedDuringRace.toDisplaySpeed(speedUnit)} ${speedUnit.label()}"
 }
 
 // Modifier extension to make a Box clickable without ripple

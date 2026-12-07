@@ -3,9 +3,12 @@ package com.lanerush
 import com.lanerush.domain.model.Difficulty
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.RaceResult
+import com.lanerush.domain.model.SpeedUnit
 import com.lanerush.domain.model.damageSpeedMultiplier
+import com.lanerush.domain.model.label
 import com.lanerush.domain.model.nextDamageIntegrity
 import com.lanerush.domain.model.previousDamageIntegrity
+import com.lanerush.domain.model.toDisplaySpeed
 import com.lanerush.engine.GameEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -64,12 +67,12 @@ class GamePhysicsTest {
     }
 
     @Test
-    fun allDifficulties_share500KmhBaseMaxSpeed() {
+    fun allDifficulties_share1000KmhBaseMaxSpeed() {
         val easyMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.EASY, 100, isDrsActive = false)
         val medMax  = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = false)
         val hardMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.HARD, 100, isDrsActive = false)
 
-        assertEquals(500f / GameConstants.KMH_SCALE, easyMax, 0.0001f)
+        assertEquals(1000f / GameConstants.KMH_SCALE, easyMax, 0.0001f)
         assertEquals(easyMax, medMax, 0.0001f)
         assertEquals(medMax, hardMax, 0.0001f)
     }
@@ -86,8 +89,8 @@ class GamePhysicsTest {
         val baseMax = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = false)
         val drsMax  = GameEngine.computeEffectiveMaxSpeed(Difficulty.MEDIUM, 100, isDrsActive = true)
 
-        assertEquals(500f / GameConstants.KMH_SCALE, baseMax, 0.0001f)
-        assertEquals(550f / GameConstants.KMH_SCALE, drsMax, 0.0001f)
+        assertEquals(1000f / GameConstants.KMH_SCALE, baseMax, 0.0001f)
+        assertEquals(1050f / GameConstants.KMH_SCALE, drsMax, 0.0001f)
     }
 
     @Test
@@ -97,5 +100,26 @@ class GamePhysicsTest {
         assertEquals(RaceResult.PODIUM, GameEngine.resolveFinishResult(3))
         assertEquals(RaceResult.FINISHED_OUTSIDE_PODIUM, GameEngine.resolveFinishResult(4))
         assertEquals(RaceResult.FINISHED_OUTSIDE_PODIUM, GameEngine.resolveFinishResult(6))
+    }
+
+    @Test
+    fun speedConversion_kmhAndMph_areAccurateAndConsistent() {
+        val speed389 = 389f / GameConstants.KMH_SCALE
+        assertEquals(389, speed389.toDisplaySpeed(SpeedUnit.KMH))
+        assertEquals(242, speed389.toDisplaySpeed(SpeedUnit.MPH))
+
+        val speed500 = 500f / GameConstants.KMH_SCALE
+        assertEquals(500, speed500.toDisplaySpeed(SpeedUnit.KMH))
+        assertEquals(311, speed500.toDisplaySpeed(SpeedUnit.MPH))
+
+        val speed250 = GameConstants.HIGH_SPEED_DNF_KMH / GameConstants.KMH_SCALE
+        assertEquals(250, speed250.toDisplaySpeed(SpeedUnit.KMH))
+        assertEquals(155, speed250.toDisplaySpeed(SpeedUnit.MPH))
+
+        assertEquals(0, 0f.toDisplaySpeed(SpeedUnit.KMH))
+        assertEquals(0, 0f.toDisplaySpeed(SpeedUnit.MPH))
+
+        assertEquals("KM/H", SpeedUnit.KMH.label())
+        assertEquals("MPH", SpeedUnit.MPH.label())
     }
 }

@@ -62,8 +62,12 @@ fun SettingsScreen(
         onSoundToggle  = { viewModel.updateSoundEnabled(it) },
         onVolumeChange = { viewModel.updateSoundVolume(it) },
         onSensitivityChange = { viewModel.updateSwipeSensitivity(it) },
-        onSlipstreamToggle = { viewModel.updateSlipstreamEnabled(it) },
-        onFpsLimitChange = { viewModel.updateTargetFps(it) },
+        onSlipstreamToggle  = { viewModel.updateSlipstreamEnabled(it) },
+        onDrsToggle         = { viewModel.updateDrsEnabled(it) },
+        onHealthToggle      = { viewModel.updateHealthEnabled(it) },
+        onBoostPadsToggle   = { viewModel.updateBoostPadsEnabled(it) },
+        onNearMissToggle    = { viewModel.updateNearMissEnabled(it) },
+        onFpsLimitChange    = { viewModel.updateTargetFps(it) },
         onShowFpsToggle = { viewModel.updateShowFps(it) },
         onNavigateBack = onNavigateBack,
         onSignOut      = onSignOut
@@ -83,6 +87,10 @@ fun SettingsContent(
     onVolumeChange: (Float) -> Unit,
     onSensitivityChange: (Float) -> Unit,
     onSlipstreamToggle: (Boolean) -> Unit,
+    onDrsToggle: (Boolean) -> Unit,
+    onHealthToggle: (Boolean) -> Unit,
+    onBoostPadsToggle: (Boolean) -> Unit,
+    onNearMissToggle: (Boolean) -> Unit,
     onFpsLimitChange: (Int) -> Unit,
     onShowFpsToggle: (Boolean) -> Unit,
     onNavigateBack: () -> Unit,
@@ -230,24 +238,40 @@ fun SettingsContent(
                 HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
                 Spacer(Modifier.height(16.dp))
 
-                Row(
-                    modifier          = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Slipstream & DRS", color = colorScheme.onSurface, fontSize = 14.sp)
-                        Text("Draft behind rivals with throttle held to activate DRS (+15% top speed).", fontSize = 11.sp, color = colorScheme.onSurfaceVariant)
-                    }
-                    Switch(
-                        checked = settings.isSlipstreamEnabled,
-                        onCheckedChange = onSlipstreamToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colorScheme.primary,
-                            checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f)
-                        )
-                    )
-                }
+                SettingsToggleRow(
+                    title           = "Slipstream Drafting",
+                    subtitle        = "Draft behind rivals with throttle held for extra acceleration.",
+                    checked         = settings.isSlipstreamEnabled,
+                    onCheckedChange = onSlipstreamToggle
+                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colorScheme.onSurface.copy(alpha = 0.08f))
+                SettingsToggleRow(
+                    title           = "DRS Boost",
+                    subtitle        = "Activate DRS behind rivals for +50 km/h top speed.",
+                    checked         = settings.isDrsEnabled,
+                    onCheckedChange = onDrsToggle
+                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colorScheme.onSurface.copy(alpha = 0.08f))
+                SettingsToggleRow(
+                    title           = "Car Health & DNF",
+                    subtitle        = "Take chassis damage on hits and DNF on high-speed impacts.",
+                    checked         = settings.isHealthEnabled,
+                    onCheckedChange = onHealthToggle
+                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colorScheme.onSurface.copy(alpha = 0.08f))
+                SettingsToggleRow(
+                    title           = "Boost Pads",
+                    subtitle        = "Spawn track boost pads for temporary speed surges.",
+                    checked         = settings.isBoostPadsEnabled,
+                    onCheckedChange = onBoostPadsToggle
+                )
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colorScheme.onSurface.copy(alpha = 0.08f))
+                SettingsToggleRow(
+                    title           = "Near-Miss Surge",
+                    subtitle        = "Gain a speed boost when passing close to obstacles at high speed.",
+                    checked         = settings.isNearMissEnabled,
+                    onCheckedChange = onNearMissToggle
+                )
             }
 
             // ── GRAPHICS ──────────────────────────────────────────────────
@@ -665,6 +689,34 @@ private fun SelectionTile(
     }
 }
 
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier              = Modifier.fillMaxWidth(),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = colorScheme.onSurface, fontSize = 14.sp)
+            Text(subtitle, fontSize = 11.sp, color = colorScheme.onSurfaceVariant)
+        }
+        Switch(
+            checked         = checked,
+            onCheckedChange = onCheckedChange,
+            colors          = SwitchDefaults.colors(
+                checkedThumbColor = colorScheme.primary,
+                checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f)
+            )
+        )
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  ABOUT ROW
 // ═══════════════════════════════════════════════════════════════════════════
@@ -695,8 +747,12 @@ fun SettingsPreview() {
             onSoundToggle  = {},
             onVolumeChange = {},
             onSensitivityChange = {},
-            onSlipstreamToggle = {},
-            onFpsLimitChange = {},
+            onSlipstreamToggle  = {},
+            onDrsToggle         = {},
+            onHealthToggle      = {},
+            onBoostPadsToggle   = {},
+            onNearMissToggle    = {},
+            onFpsLimitChange    = {},
             onShowFpsToggle = {},
             onNavigateBack = {},
             onSignOut      = {}

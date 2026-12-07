@@ -41,6 +41,22 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.updateSlipstreamEnabled(enabled) }
     }
 
+    fun updateDrsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.updateDrsEnabled(enabled) }
+    }
+
+    fun updateHealthEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.updateHealthEnabled(enabled) }
+    }
+
+    fun updateBoostPadsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.updateBoostPadsEnabled(enabled) }
+    }
+
+    fun updateNearMissEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.updateNearMissEnabled(enabled) }
+    }
+
     fun updateTargetFps(fps: Int) {
         viewModelScope.launch { repository.updateTargetFps(fps) }
     }

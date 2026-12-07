@@ -3,6 +3,7 @@ package com.lanerush.data.work
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -40,8 +41,12 @@ object ScoreSubmitRequest {
             .addTag("score_submit_${score.uid}")
             .build()
 
-        // KEEP: if a pending job for this user already exists (e.g. they crashed twice
-        // without connectivity), keep the existing work so we don't lose the earlier score.
-        WorkManager.getInstance(context).enqueue(request)
+        // APPEND_OR_REPLACE: queue submissions for the same user sequentially so
+        // offline races don't race each other or overwrite higher records.
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "score_submit_${score.uid}",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            request
+        )
     }
 }

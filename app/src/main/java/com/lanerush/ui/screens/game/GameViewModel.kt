@@ -93,7 +93,11 @@ class GameViewModel(
                 level             = _selectedLevel.value,
                 difficulty        = _selectedDifficulty.value,
                 targetFps         = currentSettings.targetFps,
-                slipstreamEnabled = currentSettings.isSlipstreamEnabled
+                slipstreamEnabled = currentSettings.isSlipstreamEnabled,
+                drsEnabled        = currentSettings.isDrsEnabled,
+                healthEnabled     = currentSettings.isHealthEnabled,
+                boostPadsEnabled  = currentSettings.isBoostPadsEnabled,
+                nearMissEnabled   = currentSettings.isNearMissEnabled
             )
         }
     }

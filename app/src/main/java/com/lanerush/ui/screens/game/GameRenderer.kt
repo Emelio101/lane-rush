@@ -108,9 +108,11 @@ internal fun DrawScope.drawRaceScene(
 ) {
     val laneW         = size.width / GameConstants.LANES
     val viewH         = size.height
-    val yScale        = 78f - (speedFraction * 52f)
-    val verticalZoom  = (yScale / 78f).coerceIn(0.45f, 1f)
-    val playerScreenY = viewH - 315f
+    val baseYScale    = 26.dp.toPx()
+    val minYScale     = 4.dp.toPx()
+    val yScale        = baseYScale - (speedFraction * (baseYScale - minYScale))
+    val verticalZoom  = (yScale / baseYScale).coerceIn(0.82f, 1f)
+    val playerScreenY = viewH - 105.dp.toPx()
     val horizonY      = viewH * 0.055f
     val scrollPx      = state.distanceTravelled * yScale
 
@@ -439,7 +441,7 @@ private fun DrawScope.drawModernCar(
     val screenY = if (isPlayer) playerScreenY else playerScreenY - relY
     if (screenY !in -420f..size.height + 420f) return
 
-    val carW = (laneW * 0.58f).coerceAtMost(124f)
+    val carW = ((laneW * 0.58f).coerceAtMost(124f)) * verticalZoom
     val carH = 178f * verticalZoom
     val cx   = visualLane * laneW + laneW / 2f
     val left = cx - carW / 2f

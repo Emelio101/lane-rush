@@ -300,7 +300,7 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
                     icon   = Icons.Default.Bolt,
                     accent = RacingCyan,
                     title  = "SLIPSTREAM & DRS",
-                    desc   = "Draft behind a rival while holding throttle to activate DRS (+50 km/h boost up to 550 km/h)."
+                    desc   = "Draft behind a rival while holding throttle to activate DRS (+50 km/h boost up to 1050 km/h)."
                 )
                 InstructionItem(
                     icon   = Icons.Default.Warning,

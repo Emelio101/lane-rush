@@ -75,12 +75,9 @@ import com.lanerush.domain.model.RaceResult
 import com.lanerush.domain.model.SpeedUnit
 import com.lanerush.domain.model.UserSettings
 import com.lanerush.domain.model.damageSpeedMultiplier
+import com.lanerush.domain.model.label
+import com.lanerush.domain.model.toDisplaySpeed
 import com.lanerush.ui.theme.LaneRushTheme
-
-internal fun Float.toDisplaySpeed(unit: SpeedUnit): Int =
-    if (unit == SpeedUnit.KMH) (this * GameConstants.KMH_SCALE).toInt() else (this * GameConstants.MPH_SCALE).toInt()
-
-internal fun SpeedUnit.label(): String = if (this == SpeedUnit.KMH) "KM/H" else "MPH"
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  TOP MOTORSPORT TELEMETRY HUD
@@ -770,8 +767,10 @@ fun GameOverUI(
         RaceResult.FINISHED_OUTSIDE_PODIUM ->
             if (gameState.level < Levels.all.size) "Outside the podium — finish P1 to unlock Level ${gameState.level + 1}"
             else "Outside the podium — push harder!"
-        RaceResult.DNF_HIGH_SPEED ->
-            "High-speed impact (≥ ${GameConstants.HIGH_SPEED_DNF_KMH.toInt()} km/h) — instant DNF"
+        RaceResult.DNF_HIGH_SPEED -> {
+            val dnfThreshold = (GameConstants.HIGH_SPEED_DNF_KMH / GameConstants.KMH_SCALE).toDisplaySpeed(speedUnit)
+            "High-speed impact (≥ $dnfThreshold ${speedUnit.label().lowercase()}) — instant DNF"
+        }
         RaceResult.DNF_CHASSIS,
         RaceResult.NONE ->
             "Health 0% — back to the pits"

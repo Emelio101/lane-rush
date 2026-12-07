@@ -180,8 +180,9 @@ fun GameContent(
                 .fillMaxSize()
                 .pointerInput(gameState.isGameOver, gameState.isPaused, settings.swipeSensitivity) {
                     if (gameState.isGameOver || gameState.isPaused) return@pointerInput
-                    val baseThresholdPx    = with(density) { 30.dp.toPx() }
-                    val sensitivityRangePx = with(density) { 120.dp.toPx() }
+                    val tapSlopPx = with(density) { 6.dp.toPx() }
+                    val inv = 1f - settings.swipeSensitivity.coerceIn(0f, 1f)
+                    val swipeThreshold = with(density) { (12f + inv * inv * 148f).dp.toPx() }
                     awaitPointerEventScope {
                         while (true) {
                             val down  = awaitPointerEvent()
@@ -207,10 +208,9 @@ fun GameContent(
                                 }
                                 val d = change.position - change.previousPosition
                                 totalX += d.x
-                                totalY += d.y
-                                if (abs(totalX) > 8f || abs(totalY) > 8f) moved = true
-                                val swipeThreshold = baseThresholdPx + (1.0f - settings.swipeSensitivity) * sensitivityRangePx
-                                if (abs(totalX) > swipeThreshold && abs(totalX) > abs(totalY) * 1.5f) {
+                                totalY = totalY * 0.8f + d.y
+                                if (abs(totalX) > tapSlopPx || abs(totalY) > tapSlopPx) moved = true
+                                if (abs(totalX) > swipeThreshold && abs(totalX) > abs(totalY) * 1.25f) {
                                     if (totalX > 0) onSwipe(GameEngine.SwipeDirection.RIGHT)
                                     else            onSwipe(GameEngine.SwipeDirection.LEFT)
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

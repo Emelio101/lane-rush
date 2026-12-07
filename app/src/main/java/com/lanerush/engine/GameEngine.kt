@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import com.lanerush.domain.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -30,23 +31,37 @@ class GameEngine(private val scope: CoroutineScope) {
     private var gameJob: Job? = null
     private var currentTargetFps: Int = 60
     private var slipstreamEnabled: Boolean = true
+    private var drsEnabled: Boolean = true
+    private var healthEnabled: Boolean = true
+    private var boostPadsEnabled: Boolean = true
+    private var nearMissEnabled: Boolean = true
     private val nearMissCreditedIds = mutableSetOf<Int>()
 
     // FIX: track the wall-clock time of the previous tick for true delta-time
     private var lastTickTimeMs: Long = 0L
     private val targetTickMs: Float = 1000f / 60f   // reference frame at 60 fps
+    private var totalRaceDt: Float = 0f
 
     fun startGame(
         level: Int = 1,
         difficulty: Difficulty = Difficulty.MEDIUM,
         targetFps: Int = 60,
-        slipstreamEnabled: Boolean = true           // FIX: new parameter
+        slipstreamEnabled: Boolean = true,
+        drsEnabled: Boolean = true,
+        healthEnabled: Boolean = true,
+        boostPadsEnabled: Boolean = true,
+        nearMissEnabled: Boolean = true
     ) {
         val cfg = Levels.get(level)
         throttleOn             = false
         currentTargetFps       = targetFps
         this.slipstreamEnabled = slipstreamEnabled
+        this.drsEnabled        = drsEnabled
+        this.healthEnabled     = healthEnabled
+        this.boostPadsEnabled  = boostPadsEnabled
+        this.nearMissEnabled   = nearMissEnabled
         nearMissCreditedIds.clear()
+        totalRaceDt = 0f
         val tickIntervalMs = 1000L / targetFps
 
         val initialRivals = spawnRivals()
@@ -176,11 +191,12 @@ class GameEngine(private val scope: CoroutineScope) {
         val cfg      = Levels.get(state.level)
         val throttle = throttleOn
 
-        // 1. Slipstream (Drafting) & Slipstream-Gated DRS Check
+        // 1. Slipstream (Drafting) & DRS Check
         val isDrafting = state.rivals.any {
             it.lane == state.player.lane && it.y > state.player.y && (it.y - state.player.y) < 12f
         }
-        val isDrsActive = isDrafting && slipstreamEnabled && state.rivals.isNotEmpty() && throttle
+        val slipstreamActive = isDrafting && slipstreamEnabled && state.rivals.isNotEmpty() && throttle
+        val isDrsActive      = isDrafting && drsEnabled && state.rivals.isNotEmpty() && throttle
 
         val currentMaxSpeed = computeEffectiveMaxSpeed(
             difficulty = diff,
@@ -188,19 +204,26 @@ class GameEngine(private val scope: CoroutineScope) {
             isDrsActive = isDrsActive
         )
 
+        val speedRatio = (state.currentSpeed / currentMaxSpeed.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
         var newSpeed = if (throttle) {
             if (state.currentSpeed > currentMaxSpeed) {
-                (state.currentSpeed - diff.brakeRate * dt).coerceAtLeast(currentMaxSpeed)
+                (state.currentSpeed - diff.brakeRate * (1f + speedRatio * 1.5f) * dt).coerceAtLeast(currentMaxSpeed)
             } else {
-                val speedRatio   = (state.currentSpeed / currentMaxSpeed.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
-                val dragFactor   = (1f - speedRatio).coerceAtLeast(0.15f)
+                // Realistic aero drag: punchy launch up to ~200 km/h, steepening resistance
+                // through 300-400+ km/h so high speeds must be earned.
+                val dragFactor   = (1f - speedRatio).pow(4.0f).coerceAtLeast(0.012f)
                 // FIX: multiply accel/brake by dt instead of the old fpsScale
                 val dynamicAccel = diff.accelerationRate * dragFactor * dt
-                val finalAccel   = if (isDrsActive) dynamicAccel * 1.3f else dynamicAccel
+                val finalAccel   = when {
+                    isDrsActive      -> dynamicAccel * 1.3f
+                    slipstreamActive -> dynamicAccel * 1.15f
+                    else             -> dynamicAccel
+                }
                 (state.currentSpeed + finalAccel).coerceAtMost(currentMaxSpeed)
             }
         } else {
-            (state.currentSpeed - diff.brakeRate * dt).coerceAtLeast(diff.minSpeed)
+            val aeroBrake = diff.brakeRate * (1f + speedRatio * 1.5f)
+            (state.currentSpeed - aeroBrake * dt).coerceAtLeast(diff.minSpeed)
         }
 
         // ── Rival Blocking Logic ─────────────────────────────────────────
@@ -214,17 +237,18 @@ class GameEngine(private val scope: CoroutineScope) {
         }
 
         val newTicks    = state.ticks + 1
-        // FIX: distance also scaled by dt
+        // FIX: distance and avgSpeed both scaled by dt so avgSpeed is frame-rate independent
+        totalRaceDt += dt
         val newDistance = state.distanceTravelled + newSpeed * dt
-        val newPeak     = maxOf(state.peakSpeed, newSpeed)
-        val newAvg      = if (newTicks > 0) newDistance / newTicks else 0f
+        val preCrashSpeed = newSpeed
+        val newAvg      = if (totalRaceDt > 0f) newDistance / totalRaceDt else 0f
 
         val filteredObstacles = state.obstacles.filter { it.y > newDistance - 10f }
         val hazardObstaclesBeforeSpawn = filteredObstacles.filter { it.type == EntityType.OBSTACLE }
         // Spawn obstacles (and occasional track pickups) further ahead at high speed,
         // enforcing a true longitudinal gap across ALL lanes so obstacles never cluster
-        val spawnY = newDistance + 60f + newSpeed * 42f + Random.nextFloat() * 25f
-        val minObstacleGap = 32f + newSpeed * 28f
+        val spawnY = newDistance + 90f + newSpeed * 55f + Random.nextFloat() * 25f
+        val minObstacleGap = 40f + newSpeed * 42f
         val hasNearbyObstacle = hazardObstaclesBeforeSpawn.any {
             kotlin.math.abs(it.y - spawnY) < minObstacleGap
         }
@@ -238,12 +262,15 @@ class GameEngine(private val scope: CoroutineScope) {
                 listOf(GameEntity(Random.nextInt(), availableLanes.random(), spawnY, EntityType.OBSTACLE))
             }
             Random.nextFloat() < 0.0045f * dt && availableLanes.isNotEmpty() -> {
-                val pickupType = if (state.carIntegrity < GameConstants.INTEGRITY_FULL && Random.nextFloat() < 0.40f) {
-                    EntityType.REPAIR_KIT
-                } else {
-                    EntityType.BOOST_PAD
+                val canRepair = healthEnabled && state.carIntegrity < GameConstants.INTEGRITY_FULL
+                val pickupType = when {
+                    canRepair && (!boostPadsEnabled || Random.nextFloat() < 0.40f) -> EntityType.REPAIR_KIT
+                    boostPadsEnabled -> EntityType.BOOST_PAD
+                    else -> null
                 }
-                listOf(GameEntity(Random.nextInt(), availableLanes.random(), spawnY, pickupType))
+                if (pickupType != null) {
+                    listOf(GameEntity(Random.nextInt(), availableLanes.random(), spawnY, pickupType))
+                } else emptyList()
             }
             else -> emptyList()
         }
@@ -318,13 +345,20 @@ class GameEngine(private val scope: CoroutineScope) {
         var newCalloutTick = state.calloutTick
 
         if (hitObstacle != null) {
-            val outcome = resolveCollision(state.carIntegrity, newSpeed)
-            newIntegrity = outcome.newIntegrity
-            crashResult = outcome.dnfResult
-            if (crashResult != null) {
-                newSpeed = 0f
+            if (healthEnabled) {
+                val outcome = resolveCollision(state.carIntegrity, newSpeed)
+                newIntegrity = outcome.newIntegrity
+                crashResult = outcome.dnfResult
+                if (crashResult != null) {
+                    newSpeed = 0f
+                } else {
+                    // Consume hit obstacle so it cannot re-trigger on subsequent ticks
+                    remainingObstacles = remainingObstacles.filterNot { it.id == hitObstacle.id }
+                    newSpeed = (newSpeed * 0.50f).coerceAtLeast(diff.minSpeed)
+                    newLastImpactTick = newTicks
+                }
             } else {
-                // Consume hit obstacle so it cannot re-trigger on subsequent ticks
+                // Health disabled: scrub speed on impact without taking chassis damage or DNF
                 remainingObstacles = remainingObstacles.filterNot { it.id == hitObstacle.id }
                 newSpeed = (newSpeed * 0.50f).coerceAtLeast(diff.minSpeed)
                 newLastImpactTick = newTicks
@@ -337,7 +371,9 @@ class GameEngine(private val scope: CoroutineScope) {
             }
             if (hitBoost != null) {
                 remainingObstacles = remainingObstacles.filterNot { it.id == hitBoost.id }
-                newSpeed = (newSpeed + 0.18f).coerceAtMost(currentMaxSpeed)
+                val boostRatio = (newSpeed / currentMaxSpeed.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                val boostGain  = 0.18f * (1f - boostRatio).pow(1.5f).coerceAtLeast(0.15f)
+                newSpeed = (newSpeed + boostGain).coerceAtMost(currentMaxSpeed)
                 newCalloutText = "BOOST PAD! +SPEED"
                 newCalloutTick = newTicks
             }
@@ -357,7 +393,7 @@ class GameEngine(private val scope: CoroutineScope) {
             }
 
             // Near-miss surge when passing close to an obstacle at high speed
-            if (newSpeed > 0.70f) {
+            if (nearMissEnabled && newSpeed > 0.70f) {
                 val nearMissObs = remainingObstacles.firstOrNull { obs ->
                     obs.type == EntityType.OBSTACLE &&
                         obs.id !in nearMissCreditedIds &&
@@ -366,13 +402,20 @@ class GameEngine(private val scope: CoroutineScope) {
                 }
                 if (nearMissObs != null) {
                     nearMissCreditedIds.add(nearMissObs.id)
-                    newSpeed = (newSpeed + 0.05f).coerceAtMost(currentMaxSpeed)
+                    val missRatio = (newSpeed / currentMaxSpeed.coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                    val missGain  = 0.05f * (1f - missRatio).pow(1.2f).coerceAtLeast(0.20f)
+                    newSpeed = (newSpeed + missGain).coerceAtMost(currentMaxSpeed)
                     newCalloutText = "NEAR MISS! +SPEED"
                     newCalloutTick = newTicks
                 }
             }
         }
 
+        val newPeak    = if (crashResult == null) {
+            maxOf(state.peakSpeed, newSpeed)
+        } else {
+            maxOf(state.peakSpeed, preCrashSpeed)
+        }
         val rank       = survivors.count { it.y > player.y } + 1
         val finished   = crashResult == null && newDistance >= cfg.maxDistance
         val raceResult = when {
@@ -397,7 +440,7 @@ class GameEngine(private val scope: CoroutineScope) {
                 throttleOn        = throttle,
                 isGameOver        = gameOver,
                 isVictory         = isVictory,
-                isDrafting        = isDrafting,
+                isDrafting        = slipstreamActive,
                 isDrsActive       = isDrsActive && !gameOver,
                 carIntegrity      = newIntegrity,
                 raceResult        = raceResult,

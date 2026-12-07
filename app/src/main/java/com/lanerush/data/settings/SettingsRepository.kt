@@ -25,6 +25,10 @@ class SettingsRepository(private val context: Context) {
         val SOUND_VOLUME = floatPreferencesKey("sound_volume")
         val SWIPE_SENSITIVITY = floatPreferencesKey("swipe_sensitivity")
         val SLIPSTREAM_ENABLED = booleanPreferencesKey("slipstream_enabled")
+        val DRS_ENABLED = booleanPreferencesKey("drs_enabled")
+        val HEALTH_ENABLED = booleanPreferencesKey("health_enabled")
+        val BOOST_PADS_ENABLED = booleanPreferencesKey("boost_pads_enabled")
+        val NEAR_MISS_ENABLED = booleanPreferencesKey("near_miss_enabled")
         val TARGET_FPS = intPreferencesKey("target_fps")
         val SHOW_FPS = booleanPreferencesKey("show_fps")
         val MAX_UNLOCKED_LEVEL = intPreferencesKey("max_unlocked_level")
@@ -41,6 +45,10 @@ class SettingsRepository(private val context: Context) {
             soundVolume = preferences[PreferencesKeys.SOUND_VOLUME] ?: 0.7f,
             swipeSensitivity = preferences[PreferencesKeys.SWIPE_SENSITIVITY] ?: 0.5f,
             isSlipstreamEnabled = preferences[PreferencesKeys.SLIPSTREAM_ENABLED] ?: true,
+            isDrsEnabled = preferences[PreferencesKeys.DRS_ENABLED] ?: true,
+            isHealthEnabled = preferences[PreferencesKeys.HEALTH_ENABLED] ?: true,
+            isBoostPadsEnabled = preferences[PreferencesKeys.BOOST_PADS_ENABLED] ?: true,
+            isNearMissEnabled = preferences[PreferencesKeys.NEAR_MISS_ENABLED] ?: true,
             targetFps = preferences[PreferencesKeys.TARGET_FPS] ?: 60,
             showFps = preferences[PreferencesKeys.SHOW_FPS] ?: false,
             maxUnlockedLevel = preferences[PreferencesKeys.MAX_UNLOCKED_LEVEL] ?: 1,
@@ -70,6 +78,22 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateSlipstreamEnabled(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.SLIPSTREAM_ENABLED] = enabled }
+    }
+
+    suspend fun updateDrsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.DRS_ENABLED] = enabled }
+    }
+
+    suspend fun updateHealthEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.HEALTH_ENABLED] = enabled }
+    }
+
+    suspend fun updateBoostPadsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.BOOST_PADS_ENABLED] = enabled }
+    }
+
+    suspend fun updateNearMissEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.NEAR_MISS_ENABLED] = enabled }
     }
 
     suspend fun updateTargetFps(fps: Int) {

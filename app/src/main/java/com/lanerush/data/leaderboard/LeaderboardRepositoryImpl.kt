@@ -9,50 +9,47 @@ import com.lanerush.domain.repository.LeaderboardRepository
 import kotlinx.coroutines.tasks.await
 
 class LeaderboardRepositoryImpl(
-    firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : LeaderboardRepository {
 
     private val usersCollection  = firestore.collection("users")
     private val scoresCollection = firestore.collection("scores")
 
     override suspend fun submitScore(score: Score): Result<Unit> = runCatching {
-        val existingDoc   = scoresCollection.document(score.uid).get().await()
-        val existingScore = existingDoc.toObject(Score::class.java)
+        val scoreRef = scoresCollection.document(score.uid)
+        val userRef  = usersCollection.document(score.uid)
 
-        if (existingScore == null) {
-            scoresCollection.document(score.uid).set(score).await()
-        } else {
-            val updates = mutableMapOf<String, Any>()
-            if (score.score              > existingScore.score)              updates["score"]              = score.score
-            if (score.topSpeedReached    > existingScore.topSpeedReached)    updates["topSpeedReached"]    = score.topSpeedReached
-            if (score.avgSpeedDuringRace > existingScore.avgSpeedDuringRace) updates["avgSpeedDuringRace"] = score.avgSpeedDuringRace
+        firestore.runTransaction { transaction ->
+            val existingScore = transaction.get(scoreRef).toObject(Score::class.java)
+            val currentUser   = transaction.get(userRef).toObject(User::class.java)
 
-            updates["timestamp"]   = System.currentTimeMillis()
-            updates["displayName"] = score.displayName
-            updates["photoUrl"]    = score.photoUrl
+            if (existingScore == null) {
+                transaction.set(scoreRef, score)
+            } else {
+                val updates = mutableMapOf<String, Any>()
+                if (score.score              > existingScore.score)              updates["score"]              = score.score
+                if (score.topSpeedReached    > existingScore.topSpeedReached)    updates["topSpeedReached"]    = score.topSpeedReached
+                if (score.avgSpeedDuringRace > existingScore.avgSpeedDuringRace) updates["avgSpeedDuringRace"] = score.avgSpeedDuringRace
 
-            if (updates.isNotEmpty()) {
-                scoresCollection.document(score.uid).update(updates).await()
+                updates["timestamp"]   = maxOf(score.timestamp, existingScore.timestamp)
+                updates["displayName"] = score.displayName
+                updates["photoUrl"]    = score.photoUrl
+
+                transaction.update(scoreRef, updates)
             }
-        }
 
-        updateUserProfile(score)
-    }
+            if (currentUser != null) {
+                val userUpdates = mutableMapOf<String, Any>()
+                if (score.score              > currentUser.highScore) userUpdates["highScore"] = score.score
+                if (score.topSpeedReached    > currentUser.topSpeed)  userUpdates["topSpeed"]  = score.topSpeedReached
+                if (score.avgSpeedDuringRace > currentUser.avgSpeed)  userUpdates["avgSpeed"]  = score.avgSpeedDuringRace
 
-    private suspend fun updateUserProfile(score: Score) {
-        val userDoc     = usersCollection.document(score.uid).get().await()
-        val currentUser = userDoc.toObject(User::class.java) ?: return
+                userUpdates["totalDistance"] = currentUser.totalDistance + score.score
+                userUpdates["updatedAt"]     = System.currentTimeMillis()
 
-        val updates = mutableMapOf<String, Any>()
-        if (score.score           > currentUser.highScore) updates["highScore"] = score.score
-        if (score.topSpeedReached > currentUser.topSpeed)  updates["topSpeed"]  = score.topSpeedReached
-
-        updates["totalDistance"] = currentUser.totalDistance + score.score
-        updates["updatedAt"]     = System.currentTimeMillis()
-
-        if (updates.isNotEmpty()) {
-            usersCollection.document(score.uid).update(updates).await()
-        }
+                transaction.update(userRef, userUpdates)
+            }
+        }.await()
     }
 
     override suspend fun getTopScores(limit: Int): Result<List<Score>> = runCatching {
@@ -87,6 +84,21 @@ class LeaderboardRepositoryImpl(
     }
 
     override suspend fun createOrUpdateUser(user: User): Result<Unit> = runCatching {
-        usersCollection.document(user.uid).set(user).await()
+        val userRef = usersCollection.document(user.uid)
+        firestore.runTransaction { transaction ->
+            val existing = transaction.get(userRef).toObject(User::class.java)
+            if (existing == null) {
+                transaction.set(userRef, user)
+            } else {
+                transaction.update(
+                    userRef,
+                    mapOf(
+                        "displayName" to user.displayName,
+                        "photoUrl"    to user.photoUrl,
+                        "updatedAt"   to System.currentTimeMillis()
+                    )
+                )
+            }
+        }.await()
     }
 }

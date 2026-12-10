@@ -1,7 +1,9 @@
 package com.lanerush
 
 import com.lanerush.domain.model.Difficulty
+import com.lanerush.domain.model.EntityType
 import com.lanerush.domain.model.GameConstants
+import com.lanerush.domain.model.GameEntity
 import com.lanerush.domain.model.RaceResult
 import com.lanerush.domain.model.SpeedUnit
 import com.lanerush.domain.model.damageSpeedMultiplier
@@ -121,5 +123,37 @@ class GamePhysicsTest {
 
         assertEquals("KM/H", SpeedUnit.KMH.label())
         assertEquals("MPH", SpeedUnit.MPH.label())
+    }
+
+    @Test
+    fun chooseRivalLane_doesNotSteerOntoSideBySideOrSlightlyBehindPlayer() {
+        val rival = GameEntity(id = 1, lane = 0, y = 100f, type = EntityType.AI)
+        val barrier = GameEntity(id = 99, lane = 0, y = 102f, type = EntityType.OBSTACLE)
+
+        // Player side-by-side in adjacent lane 1
+        val playerSideBySide = GameEntity(id = 0, lane = 1, y = 100f, type = EntityType.PLAYER)
+        assertEquals(
+            0,
+            GameEngine.chooseRivalLane(rival, listOf(barrier), listOf(playerSideBySide))
+        )
+
+        // Player slightly behind (within CAR_LANE_CLEARANCE) in adjacent lane 1
+        val playerSlightlyBehind = GameEntity(id = 0, lane = 1, y = 98.8f, type = EntityType.PLAYER)
+        assertEquals(
+            0,
+            GameEngine.chooseRivalLane(rival, listOf(barrier), listOf(playerSlightlyBehind))
+        )
+    }
+
+    @Test
+    fun chooseRivalLane_steersIntoAdjacentLaneWhenPlayerIsSafelyClearBehind() {
+        val rival = GameEntity(id = 1, lane = 0, y = 100f, type = EntityType.AI)
+        val barrier = GameEntity(id = 99, lane = 0, y = 102f, type = EntityType.OBSTACLE)
+        val playerClearBehind = GameEntity(id = 0, lane = 1, y = 97.5f, type = EntityType.PLAYER)
+
+        assertEquals(
+            1,
+            GameEngine.chooseRivalLane(rival, listOf(barrier), listOf(playerClearBehind))
+        )
     }
 }

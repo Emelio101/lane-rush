@@ -149,7 +149,9 @@ class GameEngine(private val scope: CoroutineScope) {
 
     private fun switchLane(state: GameState, targetLane: Int) {
         if (targetLane == state.player.lane) return
-        val isBlocked = state.rivals.any { it.lane == targetLane && kotlin.math.abs(it.y - state.player.y) < 1.8f }
+        val isBlocked = state.rivals.any {
+            it.lane == targetLane && kotlin.math.abs(it.y - state.player.y) < CAR_LANE_CLEARANCE
+        }
         if (isBlocked) return
         val minSpd        = state.difficulty.minSpeed
         val scrubbedSpeed = (state.currentSpeed * 0.99f).coerceAtLeast(minSpd)
@@ -229,7 +231,7 @@ class GameEngine(private val scope: CoroutineScope) {
         // ── Rival Blocking Logic ─────────────────────────────────────────
         val launchRamp = ((state.ticks + 1) / 150f).coerceIn(0.35f, 1f)
         val rivalInFront = state.rivals.firstOrNull {
-            it.lane == state.player.lane && it.y > state.player.y && (it.y - state.player.y) < 2.0f
+            it.lane == state.player.lane && it.y > state.player.y && (it.y - state.player.y) < MIN_CAR_FOLLOW_GAP
         }
         if (rivalInFront != null) {
             val rivalPace = rivalBasePace(rivalInFront.id, diff) * launchRamp
@@ -239,7 +241,12 @@ class GameEngine(private val scope: CoroutineScope) {
         val newTicks    = state.ticks + 1
         // FIX: distance and avgSpeed both scaled by dt so avgSpeed is frame-rate independent
         totalRaceDt += dt
-        val newDistance = state.distanceTravelled + newSpeed * dt
+        val rawDistance = state.distanceTravelled + newSpeed * dt
+        val newDistance = if (rivalInFront != null) {
+            rawDistance.coerceAtMost(maxOf(state.distanceTravelled, rivalInFront.y - MIN_CAR_FOLLOW_GAP))
+        } else {
+            rawDistance
+        }
         val preCrashSpeed = newSpeed
         val newAvg      = if (totalRaceDt > 0f) newDistance / totalRaceDt else 0f
 
@@ -278,42 +285,43 @@ class GameEngine(private val scope: CoroutineScope) {
         val hazardObstacles  = updatedObstacles.filter { it.type == EntityType.OBSTACLE }
 
         val player  = state.player.copy(y = newDistance)
-        val dangerY = 3.5f
+        val dangerY = RIVAL_DANGER_Y
         val survivors = mutableListOf<GameEntity>()
 
         val sortedInitialRivals = state.rivals.sortedByDescending { it.y }
-        for (rival in sortedInitialRivals) {
+        for ((index, rival) in sortedInitialRivals.withIndex()) {
             // FIX: rival pace also scaled by dt and competitive launch ramp
-            val basePace       = rivalBasePace(rival.id, diff) * launchRamp * dt
-            val obstaclesAhead = hazardObstacles + listOf(player) + survivors
+            val basePace  = rivalBasePace(rival.id, diff) * launchRamp * dt
+            val otherCars = listOf(player) + survivors + sortedInitialRivals.subList(index + 1, sortedInitialRivals.size)
 
-            val blockingEntity = obstaclesAhead.firstOrNull {
+            val needsSteer = (hazardObstacles + otherCars).any {
                 it.lane == rival.lane && it.y > rival.y && (it.y - rival.y) < dangerY
             }
-            val needsSteer = blockingEntity != null
-
             val newLane = if (needsSteer) {
-                val candidates = (0 until GameConstants.LANES).filter { cl ->
-                    cl != rival.lane &&
-                            obstaclesAhead.none { other -> other.lane == cl && other.y > rival.y && (other.y - rival.y) < dangerY }
-                }
-                val adj = candidates.filter { kotlin.math.abs(it - rival.lane) == 1 }
-                when {
-                    adj.isNotEmpty()        -> adj.random()
-                    candidates.isNotEmpty() -> candidates.random()
-                    else                    -> rival.lane
-                }
-            } else rival.lane
+                chooseRivalLane(rival, hazardObstacles, otherCars, dangerY)
+            } else {
+                rival.lane
+            }
 
             val finalPace = if (newLane == rival.lane && needsSteer) {
                 minOf(basePace, 0.15f * diff.rivalSpeedMultiplier * dt)
             } else basePace
 
+            val blockingCarAhead = (listOf(player) + survivors)
+                .filter { it.lane == newLane && it.y > rival.y }
+                .minByOrNull { it.y }
+            val rawRivalY = rival.y + finalPace
+            val clampedRivalY = if (blockingCarAhead != null) {
+                rawRivalY.coerceAtMost(maxOf(rival.y, blockingCarAhead.y - MIN_CAR_FOLLOW_GAP))
+            } else {
+                rawRivalY
+            }
+
             val movedRival = rival.copy(
                 lane       = newLane,
                 visualLane = (rival.visualLane ?: rival.lane.toFloat()) +
                         (newLane - (rival.visualLane ?: rival.lane.toFloat())) * 0.1f,
-                y          = rival.y + finalPace
+                y          = clampedRivalY
             )
 
             val aiCrashed = hazardObstacles.any { checkCollision(movedRival, it) }
@@ -467,6 +475,33 @@ class GameEngine(private val scope: CoroutineScope) {
     )
 
     internal companion object {
+        const val CAR_LANE_CLEARANCE = 1.8f
+        const val MIN_CAR_FOLLOW_GAP = 2.8f
+        const val RIVAL_DANGER_Y = 3.5f
+
+        /**
+         * Chooses an adjacent lane for a rival avoiding an obstacle or car ahead.
+         * Enforces [CAR_LANE_CLEARANCE] behind/beside and [dangerY] ahead so rivals
+         * cannot steer onto the player or another car, or jump across an occupied lane.
+         */
+        fun chooseRivalLane(
+            rival: GameEntity,
+            hazardObstacles: List<GameEntity>,
+            otherCars: List<GameEntity>,
+            dangerY: Float = RIVAL_DANGER_Y
+        ): Int {
+            val obstacles = hazardObstacles + otherCars
+            val adjCandidates = (0 until GameConstants.LANES).filter { cl ->
+                kotlin.math.abs(cl - rival.lane) == 1 &&
+                    obstacles.none { other ->
+                        other.lane == cl &&
+                            other.y > rival.y - CAR_LANE_CLEARANCE &&
+                            (other.y - rival.y) < dangerY
+                    }
+            }
+            return if (adjCandidates.isNotEmpty()) adjCandidates.random() else rival.lane
+        }
+
         fun computeEffectiveMaxSpeed(
             difficulty: Difficulty,
             carIntegrity: Int,

@@ -9,6 +9,7 @@ import com.lanerush.domain.model.CarColor
 import com.lanerush.domain.model.Difficulty
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.RaceResult
+import com.lanerush.domain.model.RaceTimeOfDay
 import com.lanerush.domain.model.Score
 import com.lanerush.domain.repository.AuthRepository
 import com.lanerush.engine.GameEngine
@@ -75,6 +76,9 @@ class GameViewModel(
     fun setDifficulty(diff: Difficulty) { _selectedDifficulty.value = diff }
     fun updateCarColor(color: CarColor) {
         viewModelScope.launch { settingsRepository.updateCarColor(color) }
+    }
+    fun updateRaceTimeOfDay(timeOfDay: RaceTimeOfDay) {
+        viewModelScope.launch { settingsRepository.updateRaceTimeOfDay(timeOfDay) }
     }
 
     fun nextLevel() {

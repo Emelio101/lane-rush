@@ -230,39 +230,41 @@ fun HUDOverlay(
                     }
 
                     // Chassis Integrity Bar (100% -> 65% -> 30% -> 0% DNF)
-                    val integrity = state.carIntegrity.coerceIn(0, 100)
-                    val integrityColor = when {
-                        integrity >= GameConstants.INTEGRITY_FULL  -> GameColors.green
-                        integrity >= GameConstants.INTEGRITY_LIGHT -> GameColors.yellow
-                        integrity >= GameConstants.INTEGRITY_HEAVY -> Color(0xFFFF9100)
-                        else                                       -> GameColors.red
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (integrity < 100) "HEALTH ${integrity}% (SPD ${(damageSpeedMultiplier(integrity) * 100).toInt()}%)" else "HEALTH 100%",
-                            color = integrityColor,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(GameColors.white.copy(alpha = 0.1f))
-                    ) {
+                    if (settings.isHealthEnabled) {
+                        val integrity = state.carIntegrity.coerceIn(0, 100)
+                        val integrityColor = when {
+                            integrity >= GameConstants.INTEGRITY_FULL  -> GameColors.green
+                            integrity >= GameConstants.INTEGRITY_LIGHT -> GameColors.yellow
+                            integrity >= GameConstants.INTEGRITY_HEAVY -> Color(0xFFFF9100)
+                            else                                       -> GameColors.red
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (integrity < 100) "HEALTH ${integrity}% (SPD ${(damageSpeedMultiplier(integrity) * 100).toInt()}%)" else "HEALTH 100%",
+                                color = integrityColor,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(integrity / 100f)
-                                .background(integrityColor, RoundedCornerShape(2.dp))
-                        )
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(GameColors.white.copy(alpha = 0.1f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(integrity / 100f)
+                                    .background(integrityColor, RoundedCornerShape(2.dp))
+                            )
+                        }
                     }
                 }
             }

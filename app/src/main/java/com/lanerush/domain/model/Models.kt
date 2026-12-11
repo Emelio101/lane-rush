@@ -40,6 +40,13 @@ enum class CarColor(val label: String) {
     ARCTIC("Arctic White")
 }
 
+enum class RaceTimeOfDay(val label: String) {
+    DAY("Day"),
+    SUNSET("Sunset"),
+    NIGHT("Night"),
+    DYNAMIC("Dynamic")
+}
+
 data class UserSettings(
     val theme: AppTheme = AppTheme.SYSTEM,
     val speedUnit: SpeedUnit = SpeedUnit.KMH,
@@ -54,7 +61,8 @@ data class UserSettings(
     val targetFps: Int = 60,
     val showFps: Boolean = false,
     val maxUnlockedLevel: Int = 1,
-    val carColor: CarColor = CarColor.CYAN
+    val carColor: CarColor = CarColor.CYAN,
+    val raceTimeOfDay: RaceTimeOfDay = RaceTimeOfDay.DAY
 )
 
 data class GameEntity(

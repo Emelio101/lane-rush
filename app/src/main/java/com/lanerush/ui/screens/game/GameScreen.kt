@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.lanerush.domain.model.Difficulty
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.GameState
+import com.lanerush.domain.model.Levels
 import com.lanerush.domain.model.UserSettings
 import com.lanerush.engine.GameEngine
 import com.lanerush.engine.SoundManager
@@ -162,6 +163,9 @@ fun GameContent(
     val laneDiff        = gameState.player.lane.toFloat() - animatedPlayerLane
     val playerTiltAngle = laneDiff * 24f
     val speedFraction   = (gameState.currentSpeed / GameConstants.BASE_MAX_SPEED).coerceIn(0f, 1f)
+    val maxDist         = Levels.get(gameState.level).maxDistance
+    val raceProgress    = (gameState.distanceTravelled / maxDist).coerceIn(0f, 1f)
+    val rootBgColor     = resolveScenePalette(settings.raceTimeOfDay, raceProgress).roadBottom
 
     LaunchedEffect(gameState.carIntegrity) {
         if (gameState.carIntegrity < GameConstants.INTEGRITY_FULL) {
@@ -172,7 +176,7 @@ fun GameContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GameColors.roadBase)
+            .background(rootBgColor)
     ) {
         // Track, Cars, Barriers, Lighting & Aero Effects
         Canvas(

@@ -13,13 +13,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.lanerush.domain.model.CarColor
 import com.lanerush.domain.model.EntityType
 import com.lanerush.domain.model.GameConstants
 import com.lanerush.domain.model.GameEntity
 import com.lanerush.domain.model.GameState
 import com.lanerush.domain.model.Levels
+import com.lanerush.domain.model.RaceTimeOfDay
 import com.lanerush.domain.model.UserSettings
 import kotlin.math.PI
 import kotlin.math.abs
@@ -59,6 +62,136 @@ internal object GameColors {
     val kerbWhite     = Color(0xFFE4E8F0)
     val throttleOn    = Color(0xFF00E676)
     val throttleOff   = Color(0xFFFF2D55)
+}
+
+internal data class ScenePalette(
+    val skyTop: Color,
+    val skyBottom: Color,
+    val horizonGlowColor: Color,
+    val horizonGlowAlpha: Float,
+    val roadTop: Color,
+    val roadMid: Color,
+    val roadBottom: Color,
+    val tireGrooveColor: Color,
+    val tireGrooveAlpha: Float,
+    val seamAlpha: Float,
+    val laneMarkAlpha: Float,
+    val railCoreColor: Color,
+    val railCoreAlpha: Float,
+    val railGlowAlpha: Float,
+    val speedLineColor: Color,
+    val headlightBeamAlpha: Float,
+    val underglowAlpha: Float,
+    val carShadowAlpha: Float,
+    val barrierGlowAlpha: Float
+)
+
+internal object ScenePalettes {
+    val Day = ScenePalette(
+        skyTop             = Color(0xFF2E86DE),
+        skyBottom          = Color(0xFF8FD3F4),
+        horizonGlowColor   = Color(0xFFFFF3B0),
+        horizonGlowAlpha   = 0.28f,
+        roadTop            = Color(0xFF3B4252),
+        roadMid            = Color(0xFF434C5E),
+        roadBottom         = Color(0xFF4C566A),
+        tireGrooveColor    = Color(0xFF2A303C),
+        tireGrooveAlpha    = 0.38f,
+        seamAlpha          = 0.06f,
+        laneMarkAlpha      = 0.68f,
+        railCoreColor      = Color(0xFFE2E8F0),
+        railCoreAlpha      = 0.85f,
+        railGlowAlpha      = 0.00f,
+        speedLineColor     = Color(0xFFE0F7FA),
+        headlightBeamAlpha = 0.00f,
+        underglowAlpha     = 0.10f,
+        carShadowAlpha     = 0.42f,
+        barrierGlowAlpha   = 0.18f
+    )
+
+    val Sunset = ScenePalette(
+        skyTop             = Color(0xFF2B194D),
+        skyBottom          = Color(0xFFFF6E40),
+        horizonGlowColor   = Color(0xFFFFAB40),
+        horizonGlowAlpha   = 0.34f,
+        roadTop            = Color(0xFF262335),
+        roadMid            = Color(0xFF2E2A40),
+        roadBottom         = Color(0xFF38324C),
+        tireGrooveColor    = Color(0xFF1B1826),
+        tireGrooveAlpha    = 0.45f,
+        seamAlpha          = 0.045f,
+        laneMarkAlpha      = 0.48f,
+        railCoreColor      = Color(0xFFFFB74D),
+        railCoreAlpha      = 0.80f,
+        railGlowAlpha      = 0.07f,
+        speedLineColor     = Color(0xFFFFCC80),
+        headlightBeamAlpha = 0.08f,
+        underglowAlpha     = 0.35f,
+        carShadowAlpha     = 0.52f,
+        barrierGlowAlpha   = 0.38f
+    )
+
+    val Night = ScenePalette(
+        skyTop             = Color(0xFF03060E),
+        skyBottom          = Color(0xFF070C18),
+        horizonGlowColor   = GameColors.laneGlow,
+        horizonGlowAlpha   = 0.09f,
+        roadTop            = Color(0xFF0B0F19),
+        roadMid            = GameColors.roadSurface,
+        roadBottom         = GameColors.roadAsphalt,
+        tireGrooveColor    = GameColors.tireGroove,
+        tireGrooveAlpha    = 0.55f,
+        seamAlpha          = 0.035f,
+        laneMarkAlpha      = 0.28f,
+        railCoreColor      = GameColors.laneGlow,
+        railCoreAlpha      = 0.80f,
+        railGlowAlpha      = 0.14f,
+        speedLineColor     = GameColors.laneGlow,
+        headlightBeamAlpha = 0.16f,
+        underglowAlpha     = 0.65f,
+        carShadowAlpha     = 0.62f,
+        barrierGlowAlpha   = 0.55f
+    )
+}
+
+internal fun resolveScenePalette(timeOfDay: RaceTimeOfDay, progress: Float): ScenePalette {
+    val p = progress.coerceIn(0f, 1f)
+    return when (timeOfDay) {
+        RaceTimeOfDay.DAY     -> ScenePalettes.Day
+        RaceTimeOfDay.SUNSET  -> ScenePalettes.Sunset
+        RaceTimeOfDay.NIGHT   -> ScenePalettes.Night
+        RaceTimeOfDay.DYNAMIC -> when {
+            p <= 0.15f -> ScenePalettes.Day
+            p <= 0.50f -> lerpScenePalette(ScenePalettes.Day, ScenePalettes.Sunset, (p - 0.15f) / 0.35f)
+            p <= 0.85f -> lerpScenePalette(ScenePalettes.Sunset, ScenePalettes.Night, (p - 0.50f) / 0.35f)
+            else       -> ScenePalettes.Night
+        }
+    }
+}
+
+private fun lerpScenePalette(a: ScenePalette, b: ScenePalette, t: Float): ScenePalette {
+    val f = t.coerceIn(0f, 1f)
+    return ScenePalette(
+        skyTop             = lerpColor(a.skyTop, b.skyTop, f),
+        skyBottom          = lerpColor(a.skyBottom, b.skyBottom, f),
+        horizonGlowColor   = lerpColor(a.horizonGlowColor, b.horizonGlowColor, f),
+        horizonGlowAlpha   = lerp(a.horizonGlowAlpha, b.horizonGlowAlpha, f),
+        roadTop            = lerpColor(a.roadTop, b.roadTop, f),
+        roadMid            = lerpColor(a.roadMid, b.roadMid, f),
+        roadBottom         = lerpColor(a.roadBottom, b.roadBottom, f),
+        tireGrooveColor    = lerpColor(a.tireGrooveColor, b.tireGrooveColor, f),
+        tireGrooveAlpha    = lerp(a.tireGrooveAlpha, b.tireGrooveAlpha, f),
+        seamAlpha          = lerp(a.seamAlpha, b.seamAlpha, f),
+        laneMarkAlpha      = lerp(a.laneMarkAlpha, b.laneMarkAlpha, f),
+        railCoreColor      = lerpColor(a.railCoreColor, b.railCoreColor, f),
+        railCoreAlpha      = lerp(a.railCoreAlpha, b.railCoreAlpha, f),
+        railGlowAlpha      = lerp(a.railGlowAlpha, b.railGlowAlpha, f),
+        speedLineColor     = lerpColor(a.speedLineColor, b.speedLineColor, f),
+        headlightBeamAlpha = lerp(a.headlightBeamAlpha, b.headlightBeamAlpha, f),
+        underglowAlpha     = lerp(a.underglowAlpha, b.underglowAlpha, f),
+        carShadowAlpha     = lerp(a.carShadowAlpha, b.carShadowAlpha, f),
+        barrierGlowAlpha   = lerp(a.barrierGlowAlpha, b.barrierGlowAlpha, f)
+    )
 }
 
 private data class CarLivery(
@@ -112,23 +245,26 @@ internal fun DrawScope.drawRaceScene(
     val minYScale     = 4.dp.toPx()
     val yScale        = baseYScale - (speedFraction * (baseYScale - minYScale))
     val verticalZoom  = (yScale / baseYScale).coerceIn(0.82f, 1f)
-    val playerScreenY = viewH - 105.dp.toPx()
+    val playerScreenY = viewH - 195.dp.toPx()
     val horizonY      = viewH * 0.055f
     val scrollPx      = state.distanceTravelled * yScale
+    val maxDist       = Levels.get(state.level).maxDistance
+    val raceProgress  = (state.distanceTravelled / maxDist).coerceIn(0f, 1f)
+    val palette       = resolveScenePalette(settings.raceTimeOfDay, raceProgress)
 
     // 1. Sky / Stadium Horizon & Asphalt Base
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF03060E), Color(0xFF070C18), GameColors.roadAsphalt),
+            colors = listOf(palette.skyTop, palette.skyBottom, palette.roadBottom),
             startY = 0f,
             endY = viewH
         )
     )
 
-    // Atmospheric floodlight glow at top horizon
+    // Atmospheric horizon glow (sun / dusk / floodlights)
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(GameColors.laneGlow.copy(alpha = 0.09f * glowPulse), Color.Transparent),
+            colors = listOf(palette.horizonGlowColor.copy(alpha = palette.horizonGlowAlpha * glowPulse), Color.Transparent),
             startY = 0f,
             endY = horizonY + 140f
         ),
@@ -138,7 +274,7 @@ internal fun DrawScope.drawRaceScene(
     // Main asphalt roadbed
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF0B0F19), GameColors.roadSurface, GameColors.roadAsphalt),
+            colors = listOf(palette.roadTop, palette.roadMid, palette.roadBottom),
             startY = horizonY,
             endY = viewH
         ),
@@ -152,12 +288,12 @@ internal fun DrawScope.drawRaceScene(
         val trackOffset = laneW * 0.19f
         val grooveW = laneW * 0.13f
         drawRect(
-            color = GameColors.tireGroove.copy(alpha = 0.55f),
+            color = palette.tireGrooveColor.copy(alpha = palette.tireGrooveAlpha),
             topLeft = Offset(laneCenterX - trackOffset - grooveW / 2f, horizonY),
             size = Size(grooveW, viewH - horizonY)
         )
         drawRect(
-            color = GameColors.tireGroove.copy(alpha = 0.55f),
+            color = palette.tireGrooveColor.copy(alpha = palette.tireGrooveAlpha),
             topLeft = Offset(laneCenterX + trackOffset - grooveW / 2f, horizonY),
             size = Size(grooveW, viewH - horizonY)
         )
@@ -169,7 +305,7 @@ internal fun DrawScope.drawRaceScene(
     var seamY = horizonY + seamScroll
     while (seamY < viewH) {
         drawLine(
-            color = Color.White.copy(alpha = 0.035f),
+            color = Color.White.copy(alpha = palette.seamAlpha),
             start = Offset(0f, seamY),
             end = Offset(size.width, seamY),
             strokeWidth = 1.5f.dp.toPx()
@@ -207,15 +343,17 @@ internal fun DrawScope.drawRaceScene(
     drawRect(Color.Black.copy(alpha = 0.35f), Offset(kerbW, horizonY), Size(6.dp.toPx(), viewH - horizonY))
     drawRect(Color.Black.copy(alpha = 0.35f), Offset(size.width - kerbW - 6.dp.toPx(), horizonY), Size(6.dp.toPx(), viewH - horizonY))
 
-    // Glowing LED track boundary strips
+    // Track boundary strips (painted in Day, glowing LED in Dusk/Night)
     val leftRailX  = kerbW
     val rightRailX = size.width - kerbW
-    drawLine(GameColors.laneGlow.copy(alpha = 0.14f * glowPulse), Offset(leftRailX, horizonY), Offset(leftRailX, viewH), 14.dp.toPx())
-    drawLine(GameColors.laneGlow.copy(alpha = 0.8f), Offset(leftRailX, horizonY), Offset(leftRailX, viewH), 2.dp.toPx())
-    drawLine(GameColors.laneGlow.copy(alpha = 0.14f * glowPulse), Offset(rightRailX, horizonY), Offset(rightRailX, viewH), 14.dp.toPx())
-    drawLine(GameColors.laneGlow.copy(alpha = 0.8f), Offset(rightRailX, horizonY), Offset(rightRailX, viewH), 2.dp.toPx())
+    if (palette.railGlowAlpha > 0.005f) {
+        drawLine(palette.railCoreColor.copy(alpha = palette.railGlowAlpha * glowPulse), Offset(leftRailX, horizonY), Offset(leftRailX, viewH), 14.dp.toPx())
+        drawLine(palette.railCoreColor.copy(alpha = palette.railGlowAlpha * glowPulse), Offset(rightRailX, horizonY), Offset(rightRailX, viewH), 14.dp.toPx())
+    }
+    drawLine(palette.railCoreColor.copy(alpha = palette.railCoreAlpha), Offset(leftRailX, horizonY), Offset(leftRailX, viewH), 2.dp.toPx())
+    drawLine(palette.railCoreColor.copy(alpha = palette.railCoreAlpha), Offset(rightRailX, horizonY), Offset(rightRailX, viewH), 2.dp.toPx())
 
-    // 3. Modern Dashed Lane Dividers with subtle glow
+    // 3. Modern Dashed Lane Dividers
     val dashLen    = 34.dp.toPx()
     val gapLen     = 30.dp.toPx()
     val dashPeriod = dashLen + gapLen
@@ -228,7 +366,7 @@ internal fun DrawScope.drawRaceScene(
             val yEnd   = (y + dashLen).coerceAtMost(viewH)
             if (yEnd > yStart) {
                 drawLine(
-                    color = GameColors.laneMark.copy(alpha = 0.28f),
+                    color = GameColors.laneMark.copy(alpha = palette.laneMarkAlpha),
                     start = Offset(x, yStart),
                     end   = Offset(x, yEnd),
                     strokeWidth = 2.5f.dp.toPx(),
@@ -240,7 +378,6 @@ internal fun DrawScope.drawRaceScene(
     }
 
     // 4. Checkered Finish Line (scrolls into view near level completion)
-    val maxDist = Levels.get(state.level).maxDistance
     val finishScreenY = playerScreenY - (maxDist - state.player.y) * yScale
     if (finishScreenY in (horizonY - 60f)..(viewH + 60f)) {
         drawCheckeredFinishLine(finishScreenY, kerbW, size.width - kerbW * 2f)
@@ -264,7 +401,7 @@ internal fun DrawScope.drawRaceScene(
             val lineAlpha = intensity * (0.22f + rng.nextFloat() * 0.35f)
             drawLine(
                 brush = Brush.verticalGradient(
-                    listOf(Color.Transparent, GameColors.laneGlow.copy(alpha = lineAlpha), Color.Transparent),
+                    listOf(Color.Transparent, palette.speedLineColor.copy(alpha = lineAlpha), Color.Transparent),
                     startY = sy - len / 2f,
                     endY   = sy + len / 2f
                 ),
@@ -283,7 +420,7 @@ internal fun DrawScope.drawRaceScene(
             when (obs.type) {
                 EntityType.BOOST_PAD  -> drawBoostPad(center, laneW, verticalZoom, glowPulse, tick)
                 EntityType.REPAIR_KIT -> drawRepairKit(center, laneW, verticalZoom, glowPulse)
-                else                  -> drawModernBarrier(center, laneW, verticalZoom, glowPulse, tick)
+                else                  -> drawModernBarrier(center, laneW, verticalZoom, glowPulse, tick, palette.barrierGlowAlpha)
             }
         }
     }
@@ -307,7 +444,8 @@ internal fun DrawScope.drawRaceScene(
             speedFraction = 0.5f,
             verticalZoom  = verticalZoom,
             isDrafting    = false,
-            tick          = tick
+            tick          = tick,
+            palette       = palette
         )
     }
 
@@ -341,7 +479,8 @@ internal fun DrawScope.drawRaceScene(
         speedFraction = speedFraction,
         verticalZoom  = verticalZoom,
         isDrafting    = state.isDrsActive || (state.isDrafting && settings.isSlipstreamEnabled),
-        tick          = tick
+        tick          = tick,
+        palette       = palette
     )
 }
 
@@ -435,7 +574,8 @@ private fun DrawScope.drawModernCar(
     speedFraction: Float,
     verticalZoom: Float,
     isDrafting: Boolean,
-    tick: Float
+    tick: Float,
+    palette: ScenePalette
 ) {
     val relY    = (entity.y - playerY) * yScale
     val screenY = if (isPlayer) playerScreenY else playerScreenY - relY
@@ -448,40 +588,45 @@ private fun DrawScope.drawModernCar(
     val top  = screenY - carH / 2f
 
     rotate(degrees = tiltAngle, pivot = Offset(cx, screenY)) {
-        // 1. Volumetric Headlight Cones projecting forward onto asphalt
-        val beamLen = if (isPlayer) 210f else 145f
-        val beamAlpha = if (isPlayer) 0.16f else 0.09f
-        listOf(left + carW * 0.23f, left + carW * 0.77f).forEach { hx ->
-            val beamPath = Path().apply {
-                moveTo(hx - 6f, top + 4f)
-                lineTo(hx + 6f, top + 4f)
-                lineTo(hx + 34f, top - beamLen)
-                lineTo(hx - 34f, top - beamLen)
-                close()
-            }
-            drawPath(
-                path = beamPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, livery.headlight.copy(alpha = beamAlpha)),
-                    startY = top - beamLen,
-                    endY = top + 4f
+        // 1. Volumetric Headlight Cones projecting forward onto asphalt (fades out in Daylight)
+        val beamAlpha = palette.headlightBeamAlpha * (if (isPlayer) 1f else 0.56f)
+        if (beamAlpha > 0.005f) {
+            val beamLen = if (isPlayer) 210f else 145f
+            listOf(left + carW * 0.23f, left + carW * 0.77f).forEach { hx ->
+                val beamPath = Path().apply {
+                    moveTo(hx - 6f, top + 4f)
+                    lineTo(hx + 6f, top + 4f)
+                    lineTo(hx + 34f, top - beamLen)
+                    lineTo(hx - 34f, top - beamLen)
+                    close()
+                }
+                drawPath(
+                    path = beamPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, livery.headlight.copy(alpha = beamAlpha)),
+                        startY = top - beamLen,
+                        endY = top + 4f
+                    )
                 )
-            )
+            }
         }
 
         // 2. Underglow & Ground Shadow
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(livery.glow.copy(alpha = glowPulse * (if (isPlayer) 0.65f else 0.45f)), Color.Transparent),
-                center = Offset(cx, screenY),
-                radius = carW * 1.55f
-            ),
-            topLeft = Offset(cx - carW * 1.55f, top - 30f),
-            size = Size(carW * 3.1f, carH + 60f)
-        )
+        val glowAlpha = palette.underglowAlpha * (if (isPlayer) 1f else 0.7f)
+        if (glowAlpha > 0.01f) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(livery.glow.copy(alpha = glowPulse * glowAlpha), Color.Transparent),
+                    center = Offset(cx, screenY),
+                    radius = carW * 1.55f
+                ),
+                topLeft = Offset(cx - carW * 1.55f, top - 30f),
+                size = Size(carW * 3.1f, carH + 60f)
+            )
+        }
         // Soft chassis shadow
         drawRoundRect(
-            color = Color.Black.copy(alpha = 0.62f),
+            color = Color.Black.copy(alpha = palette.carShadowAlpha),
             topLeft = Offset(left - 3f, top + 10f),
             size = Size(carW + 6f, carH - 4f),
             cornerRadius = CornerRadius(24f, 24f)
@@ -714,7 +859,8 @@ private fun DrawScope.drawModernBarrier(
     laneW: Float,
     verticalZoom: Float,
     glowPulse: Float,
-    tick: Float
+    tick: Float,
+    barrierGlowAlpha: Float
 ) {
     val w = (laneW * 0.76f).coerceAtMost(152f)
     val h = 44f * verticalZoom
@@ -724,7 +870,7 @@ private fun DrawScope.drawModernBarrier(
     // Amber hazard ground glow
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(GameColors.obstacleGlow.copy(alpha = 0.55f * glowPulse), Color.Transparent),
+            colors = listOf(GameColors.obstacleGlow.copy(alpha = barrierGlowAlpha * glowPulse), Color.Transparent),
             center = Offset(center.x, center.y),
             radius = w * 0.85f
         ),
